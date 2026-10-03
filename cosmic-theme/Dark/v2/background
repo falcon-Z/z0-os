@@ -1,7 +1,7 @@
 (
     base: "#000000FF",
     component: (
-        base: "#020202FF",
+        base: "#000000FF",
         hover: "#1B1B1BFF",
         pressed: "#343434FF",
         selected: "#1B1B1BFF",
@@ -9,7 +9,7 @@
         focus: "#A1A1AAFF",
         divider: "#F1F1F233",
         on: "#F1F1F2FF",
-        disabled: "#02020280",
+        disabled: "#00000080",
         on_disabled: "#F1F1F2A6",
         border: "#52525BFF",
         disabled_border: "#52525B80",

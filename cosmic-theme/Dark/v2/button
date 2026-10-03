@@ -1,5 +1,5 @@
 (
-    base: "#9E9E9E40",
+    base: "#00000040",
     hover: "#63636366",
     pressed: "#2B2B2B9F",
     selected: "#63636366",
@@ -7,7 +7,7 @@
     focus: "#A1A1AAFF",
     divider: "#F1F1F233",
     on: "#F1F1F2FF",
-    disabled: "#9E9E9E20",
+    disabled: "#00000020",
     on_disabled: "#F1F1F2A6",
     border: "#52525BFF",
     disabled_border: "#52525B80",

@@ -1,7 +1,7 @@
 (
     base: "#000000E6",
     component: (
-        base: "#080808E6",
+        base: "#000000E6",
         hover: "#18181BEE",
         pressed: "#3F3F46EE",
         selected: "#3F3F46EE",
@@ -9,12 +9,12 @@
         focus: "#A1A1AAFF",
         divider: "#52525B55",
         on: "#F4F4F5FF",
-        disabled: "#08080880",
+        disabled: "#00000080",
         on_disabled: "#A1A1AAA6",
         border: "#52525BFF",
         disabled_border: "#52525B80",
     ),
     divider: "#2D2D2E70",
     on: "#F4F4F5FF",
-    small_widget: "#16161640",
+    small_widget: "#00000040",
 )
