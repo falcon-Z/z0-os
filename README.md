@@ -1,13 +1,19 @@
 # Z0 COSMIC Obsidian
 
 This folder keeps a copy of the active COSMIC dark theme. Its surfaces stay
-pitch black, with subdued zinc-gray selections and controls, muted teal accents,
-and light text for readability.
+pitch black, with subdued zinc-gray selections and neutral gray controls, and
+light text for readability.
 
 ## Theme files
 
 - `cosmic-theme/Dark/v2/` contains the active COSMIC dark-theme values.
 - `cosmic-theme/Dark.Builder/v2/` contains matching theme-editor values.
+- `cosmic-theme/Z0-Obsidian.ron` is the matching COSMIC Tweaks color scheme.
+
+The active palette uses black desktop surfaces, zinc-gray active controls and
+file selections, light text, and dark glass surfaces for drawers and dialogs.
+The Tweaks preset enables high frost for windows, the system interface, panels,
+and applets.
 
 The active settings live under `~/.config/cosmic/`. To restore this snapshot,
 back up those two directories first, then copy the matching `v2` folders into:

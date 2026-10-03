@@ -1,5 +1,5 @@
 (
-    name: "cosmic-dark",
+    name: "z0-obsidian",
     bright_red: "#87585580",
     bright_green: "#527A5F80",
     bright_orange: "#85624F80",
@@ -16,7 +16,7 @@
     neutral_8: "#C6C6C680",
     neutral_9: "#E2E2E280",
     neutral_10: "#FFFFFF80",
-    accent_blue: "#3F555A80",
+    accent_blue: "#52525B80",
     accent_indigo: "#71819B80",
     accent_purple: "#9275A080",
     accent_pink: "#A8748180",
