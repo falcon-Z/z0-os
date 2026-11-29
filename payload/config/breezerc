@@ -1,0 +1,11 @@
+[Common]
+RoundedCorners=true
+
+[Style]
+MenuItemDrawStrongFocus=true
+MenuOpacity=86
+TabBarDrawCenteredTabs=true
+
+[Windeco]
+DrawBorderOnMaximizedWindows=false
+TitleAlignment=AlignLeft

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Switch Dell Monitor Input
+Exec="@MONITOR_HELPER@"
+NoDisplay=true
+StartupNotify=false
+X-KDE-GlobalAccel-CommandShortcut=true

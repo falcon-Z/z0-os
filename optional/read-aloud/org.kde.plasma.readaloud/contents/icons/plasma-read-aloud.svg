@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">Plasma Read Aloud</title>
+<desc id="desc">A pointer selects a golden line of text, with turquoise sound waves to its right.</desc>
+<rect width="512" height="512" rx="96" fill="#071831"/>
+<g fill="none" stroke-linecap="round">
+<path d="M78 173H312" stroke="#F6FBFF" stroke-width="36"/>
+<path d="M78 257H326" stroke="#F7B432" stroke-width="36"/>
+<path d="M78 341H226" stroke="#F6FBFF" stroke-width="36"/>
+<path d="M378 236Q408 260 378 289" stroke="#10EBE7" stroke-width="21"/>
+<path d="M415 204Q471 261 415 324" stroke="#10EBE7" stroke-width="21"/>
+</g>
+<path d="M264 268L275 371Q277 381 286 375L313 349L333 394Q338 404 348 399L360 393Q368 389 363 380L342 336L381 337Q392 338 390 328Q390 323 383 317L279 259Q263 250 264 268Z" fill="#F6FBFF" stroke="#071831" stroke-width="6" stroke-linejoin="round"/>
+</svg>

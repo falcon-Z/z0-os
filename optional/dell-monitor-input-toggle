@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -u
+export LC_ALL=C
+
+report_error() {
+    printf '%s\n' "$1" >&2
+    notify-send 'Dell monitor input' "$1" || true
+    exit 1
+}
+
+monitor=(ddcutil --sn @MONITOR_SERIAL@)
+if ! current_input=$("${monitor[@]}" --terse getvcp 60); then
+    report_error 'Could not read the Dell monitor input over DDC/CI.'
+fi
+
+case "$current_input" in
+    'VCP 60 SNC x0f') target=0x11; target_name=HDMI ;;
+    'VCP 60 SNC x11') target=0x0f; target_name=DisplayPort ;;
+    *) report_error "Expected HDMI or DisplayPort. Monitor reported: $current_input" ;;
+esac
+
+if [[ "${1:-}" == --dry-run ]]; then
+    printf 'Would switch Dell monitor to %s (%s)\n' "$target_name" "$target"
+    exit 0
+fi
+
+if ! "${monitor[@]}" --noverify setvcp 60 "$target"; then
+    report_error "Could not switch the Dell monitor to $target_name over DDC/CI."
+fi
