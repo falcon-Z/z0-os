@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "org.z0os.phone",
+        "Name": "Phone",
+        "Description": "Mirror your phone and open Android apps",
+        "Icon": "phone-apple-iphone-symbolic",
+        "Category": "Utilities",
+        "Version": "1.2"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.4"
+}

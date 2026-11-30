@@ -3,8 +3,9 @@ Number=2
 Rows=1
 
 [Effect-blur]
-NoiseStrength=7
-Saturation=125
+BlurStrength=14
+NoiseStrength=3
+Saturation=90
 
 [Effect-overview]
 BorderActivate=9
@@ -18,10 +19,10 @@ ZoomFactor=1.5
 
 [Plugins]
 blurEnabled=true
-diminactiveEnabled=true
+diminactiveEnabled=false
 dynamic_workspacesEnabled=true
 invertEnabled=true
-translucencyEnabled=true
+translucencyEnabled=false
 
 [Windows]
 Placement=Centered

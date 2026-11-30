@@ -7,10 +7,10 @@
             }
         ],
         "Name": "Breeze Frosted",
-        "Description": "Breeze with softer corners and more translucent Plasma surfaces",
+        "Description": "Charcoal glass panels, softer corners, and denser popups",
         "Id": "breeze-frosted",
         "License": "LGPL",
-        "Version": "1.1.0",
+        "Version": "1.3.0",
         "Website": "https://www.kde.org/"
     },
     "X-Plasma-API": "5.0"

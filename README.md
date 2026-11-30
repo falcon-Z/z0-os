@@ -23,10 +23,10 @@ Setup prints the path of a backup containing every item it changes. To undo the 
 
 ## Captured settings
 
-- Breeze Moonlight colors, including the `#595959` file selection highlight, and Breeze Pitch Black for Konsole's window chrome.
-- Breeze Frosted panels, Breeze window decorations and cursors, Tela Circle Nord icons, Inter and Hack fonts, GTK dark styling, the moon wallpaper and lock screen, and the configured Watch Dogs splash.
-- Floating top panel with the global menu, clock and tray. Floating bottom dock with the captured pins and Show Desktop.
-- Global shortcuts, two starting virtual desktops with Dynamic Workspaces, centered window placement, three-column tiling, blur, dimming, translucency, and the frosted app-window rule.
+- Z0 Monochrome colors across Plasma, Breeze Qt and GTK, and Konsole's window chrome. Light labels sit on graphite menu and dropdown highlights, and selected files and text stay visible when focus moves away.
+- Breeze Frosted panels, Breeze window decorations and cursors, Arcticons Dark, Inter and Hack fonts, GTK dark styling, the moon wallpaper and lock screen, and the configured Watch Dogs splash. Arcticons gives the pinned apps and folders white outlines, with Breeze Dark providing fallback icons on Plasma.
+- Floating top panel with the global menu, clock and tray. Power Management is under the tray arrow. The 36 px floating bottom dock includes the captured pins and Show Desktop.
+- Global shortcuts, two starting virtual desktops with Dynamic Workspaces, centered window placement, and three-column tiling. Panels use a 64% charcoal tint over blur, with denser popups and tooltips for legibility. Konsole uses a 76% tinted background with blur and keeps the text fully opaque.
 - Konsole's default Fish profile, Noto Sans Mono at 22 pt, White on Black terminal colors, bar cursor, saved shortcuts, and Fish prompt. The terminal preference also points to Konsole. The Unix account's login shell is independent of this setting.
 
 | Konsole action | Shortcut |
@@ -39,9 +39,10 @@ Setup prints the path of a backup containing every item it changes. To undo the 
 
 The dock keeps the Chrome and ChatGPT pins from the source desktop. Their launchers require the corresponding apps on the target. Display outputs, locale, account settings, app histories, and machine-specific shell paths are outside the snapshot.
 
-## Optional shortcuts
+## Optional integrations
 
 - Add `--dell-monitor-serial SERIAL` to bind Alt+F1 to the Dell HDMI/DisplayPort toggle. It requires a compatible monitor with DDC/CI enabled and a working `ddcutil` installation. Get the target serial with `ddcutil detect`.
 - Add `--read-aloud` to restore the Read Aloud shortcuts and tray widget. Install the [Plasma Read Aloud service](https://github.com/falcon-Z/plasma-read-aloud) on a supported Wayland session first. The option restores the captured 1.2× Alba voice preference. Add that voice to the service if needed.
+- Add `--phone-widget` to install Z0 Phone in the bottom-left corner, add the KRunner provider, and set up background reconnection. Authorize one phone with ADB before running setup, or pass `--phone-serial SERIAL`. Use `phmirror` to mirror the full screen and `ph <app>` to launch an app. Z0 OS bundles the Z0 Phone installer so it can use the same files offline. [Z0 Phone requirements and standalone setup](https://github.com/falcon-Z/z0-phone)
 
 Bundled assets retain their upstream attribution. See [asset credits](licenses/README.md).

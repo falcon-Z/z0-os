@@ -1,1 +1,29 @@
 @import 'colors.css';
+
+entry selection,
+textview text selection,
+label selection,
+treeview.view:selected,
+list row:selected,
+flowboxchild:selected {
+  background-color: @theme_selected_bg_color_breeze;
+  color: @theme_selected_fg_color_breeze;
+}
+
+menuitem:hover:not(:disabled),
+menuitem:active:not(:disabled),
+popover modelbutton:hover:not(:disabled),
+popover modelbutton:focus:not(:disabled),
+popover modelbutton:selected:not(:disabled),
+popover .menuitem:hover:not(:disabled),
+popover .menuitem:focus:not(:disabled),
+popover .menuitem:selected:not(:disabled) {
+  background-color: @theme_selected_bg_color_breeze;
+  color: @theme_selected_fg_color_breeze;
+}
+
+menuitem:hover accelerator,
+popover modelbutton:hover accelerator,
+popover modelbutton:focus accelerator {
+  color: @theme_selected_fg_color_breeze;
+}

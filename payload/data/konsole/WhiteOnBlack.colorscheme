@@ -1,11 +1,11 @@
 [Background]
-Color=0,0,0
+Color=8,8,8
 
 [BackgroundFaint]
-Color=0,0,0
+Color=8,8,8
 
 [BackgroundIntense]
-Color=0,0,0
+Color=8,8,8
 
 [Color0]
 Color=0,0,0
@@ -94,7 +94,7 @@ Blur=true
 ColorRandomization=false
 Description=White on Black
 FillStyle=Tile
-Opacity=0.5
+Opacity=0.76
 Wallpaper=
 WallpaperFlipType=NoFlip
 WallpaperOpacity=1

@@ -12,5 +12,5 @@ panelOpacity=2
 shell=org.kde.plasma.desktop
 
 [PlasmaViews][Panel 2][Defaults]
-thickness=46
+thickness=36
 

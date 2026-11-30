@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import tarfile
@@ -15,6 +16,8 @@ from uuid import uuid4
 
 REPO = Path(__file__).resolve().parent.parent
 PAYLOAD = REPO / "payload"
+ICON_THEME = "arcticons-dark"
+ICON_ARCHIVE = PAYLOAD / "arcticons-dark.tar.xz"
 OPTIONAL = REPO / "optional"
 HOME = Path.home()
 ROOTS = {
@@ -75,7 +78,7 @@ def desktop_exec(path):
     return '"' + value.replace("\\", "\\\\").replace("%", "%%") + '"'
 
 
-def apply_panels(groups, shell, bundled, read_aloud, wallpaper):
+def apply_panels(groups, shell, bundled, read_aloud, phone_widget, wallpaper):
     previous = set()
     desktop_count = 0
     for header, body in list(groups.items()):
@@ -109,6 +112,12 @@ def apply_panels(groups, shell, bundled, read_aloud, wallpaper):
         panels[tray + "[General]"] = update(panels[tray + "[General]"], {
             key: current[key] + ",org.kde.plasma.readaloud" for key in ("extraItems", "knownItems")
         })
+    if phone_widget:
+        dock = "[Containments][2]"
+        panels[dock + "[Applets][151]"] = "immutability=1\nplugin=org.z0os.phone"
+        layout = dock + "[General]"
+        order = entries(panels[layout])["AppletOrder"]
+        panels[layout] = update(panels[layout], {"AppletOrder": "151;" + order})
 
     used = {int(number) for header in groups for number in re.findall(r"\[(\d+)\]", header)}
     used.update(int(match[1]) for header in shell if (match := PANEL.match(header)))
@@ -163,9 +172,14 @@ def install_plan(args):
         if source.is_file():
             plan["data", str(source.relative_to(PAYLOAD / "data"))] = source.read_bytes()
 
+    kdeglobals = (bundled / "kdeglobals").read_text()
+    desktop_palette = sections(kdeglobals)
+    scheme_name = entries(desktop_palette["[General]"])["ColorScheme"]
+    scheme_file = plan["data", f"color-schemes/{scheme_name}.colors"]
+    scheme = sections(scheme_file.decode())
+    merge(desktop_palette, {group: body for group, body in scheme.items() if group not in {"", "[General]"}})
     overrides = {
-        "kdeglobals": (bundled / "kdeglobals").read_text()
-        .replace("@SCHEME_HASH@", hashlib.sha1(plan["data", "color-schemes/BreezeMoonlight.colors"]).hexdigest()),
+        "kdeglobals": render(desktop_palette).replace("@SCHEME_HASH@", hashlib.sha1(scheme_file).hexdigest()),
         "kscreenlockerrc": (bundled / "kscreenlockerrc").read_text()
         .replace("@WALLPAPER@", str(wallpaper).replace("\\", "\\\\")),
     }
@@ -185,10 +199,6 @@ def install_plan(args):
                 apply_kwin(groups)
                 if args.read_aloud:
                     groups["[Plugins]"] = update(groups["[Plugins]"], {"plasma-read-aloudEnabled": "true"})
-            if name == "kwinrulesrc":
-                current = entries(groups.get("[General]", "")).get("Order", "").split(",")
-                order = ",".join(["Z0Glass", *(rule for rule in current if rule and rule != "Z0Glass")])
-                groups["[General]"] = update(groups.get("[General]", ""), {"Order": order})
             if name == "kglobalshortcutsrc":
                 if args.read_aloud:
                     merge(groups, sections((OPTIONAL / "read-aloud/shortcuts.conf").read_text()))
@@ -199,9 +209,18 @@ def install_plan(args):
             content = source.read_bytes()
         plan["config", name] = content
 
+    rules = sections(read(cfg / "kwinrulesrc"))
+    rule_order = entries(rules.get("[General]", "")).get("Order", "").split(",")
+    if "[Z0Glass]" in rules or "Z0Glass" in rule_order:
+        rules.pop("[Z0Glass]", None)
+        if "Z0Glass" in rule_order:
+            order = ",".join(rule for rule in rule_order if rule and rule != "Z0Glass")
+            rules["[General]"] = update(rules["[General]"], {"Order": order})
+        plan["config", "kwinrulesrc"] = render(rules).encode()
+
     applets = sections(read(cfg / APPLETS))
     shell = sections(read(cfg / "plasmashellrc"))
-    desktop_count = apply_panels(applets, shell, bundled, args.read_aloud, wallpaper)
+    desktop_count = apply_panels(applets, shell, bundled, args.read_aloud, args.phone_widget, wallpaper)
     plan["config", APPLETS] = render(applets).encode()
     plan["config", "plasmashellrc"] = render(shell).encode()
     if not desktop_count:
@@ -220,6 +239,10 @@ def install_plan(args):
                 if asset.is_file():
                     plan["data", f"{kind}/{asset.relative_to(source)}"] = asset.read_bytes()
         plan["config", "plasma-read-aloud/settings.json"] = (source / "settings.json").read_bytes()
+
+    if args.phone_widget:
+        phone_setup = runpy.run_path(str(OPTIONAL / "phone-widget/install.py"))
+        plan.update(phone_setup["build_plan"](cfg, ROOTS["data"], args.phone_serial))
 
     if args.dell_monitor_serial:
         helper_path = ROOTS["data"] / "z0-os/dell-monitor-input-toggle"
@@ -250,9 +273,11 @@ def preflight(args):
         result = subprocess.run(["plasmashell", "--version"], check=True, capture_output=True, text=True,
                                 timeout=10, env={**os.environ, "QT_QPA_PLATFORM": "offscreen",
                                                  "DBUS_SESSION_BUS_ADDRESS": "unix:path=/dev/null"})
-        version = re.search(r"\b(\d+)\.\d+", result.stdout)
+        version = re.search(r"\b(\d+)\.(\d+)", result.stdout)
         if version is None or int(version[1]) < 6:
             raise ValueError("This snapshot requires KDE Plasma 6.")
+        if args.phone_widget and tuple(map(int, version.groups())) < (6, 4):
+            raise ValueError("The Phone widget requires KDE Plasma 6.4 or newer.")
     if not args.dry_run:
         if os.getuid() == 0:
             raise ValueError("Run setup as the desktop user without sudo.")
@@ -308,13 +333,19 @@ def changes_for(plan, icon_hash):
     changes = {}
     for (kind, name), content in plan.items():
         path = ROOTS[kind] / name
-        if path.is_symlink() or not path.is_file() or path.read_bytes() != content:
+        if isinstance(content, Path):
+            current = path.readlink() if path.is_symlink() else None
+        else:
+            current = path.read_bytes() if path.is_file() and not path.is_symlink() else None
+        if current != content:
             changes[kind, name] = content
-    icons = ROOTS["data"] / "icons/Tela-circle-nord"
-    marker = ROOTS["data"] / "z0-os/tela-circle-nord.sha256"
+    icon_name = f"icons/{ICON_THEME}"
+    marker_name = f"z0-os/{ICON_THEME.lower()}.sha256"
+    icons = ROOTS["data"] / icon_name
+    marker = ROOTS["data"] / marker_name
     if not (icons / "index.theme").is_file() or read(marker).strip() != icon_hash:
-        changes["data", "icons/Tela-circle-nord"] = None
-        changes["data", "z0-os/tela-circle-nord.sha256"] = (icon_hash + "\n").encode()
+        changes["data", icon_name] = None
+        changes["data", marker_name] = (icon_hash + "\n").encode()
     return changes
 
 
@@ -342,6 +373,12 @@ def apply(changes, archive):
                         bundle.extractall(tmp, filter="data")
                     remove_item(target)
                     (Path(tmp) / target.name).replace(target)
+            elif isinstance(content, Path):
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+                    link = Path(tmp) / target.name
+                    link.symlink_to(content)
+                    link.replace(target)
             else:
                 atomic_write(target, content)
     except Exception:
@@ -356,16 +393,18 @@ def main():
     mode.add_argument("--dry-run", action="store_true", help="show pending changes without writing")
     mode.add_argument("--restore", type=Path, metavar="BACKUP", help="restore a previous backup printed by setup")
     parser.add_argument("--read-aloud", action="store_true", help="restore shortcuts and appearance for Plasma Read Aloud")
+    parser.add_argument("--phone-widget", action="store_true", help="install the Phone widget, KRunner, and reconnect service")
+    parser.add_argument("--phone-serial", metavar="SERIAL", help="install Phone and select an ADB hardware serial")
     parser.add_argument("--dell-monitor-serial", metavar="SERIAL", help="enable Alt+F1 for a supported Dell monitor")
     args = parser.parse_args()
-    if args.restore and (args.read_aloud or args.dell_monitor_serial):
+    args.phone_widget = args.phone_widget or args.phone_serial is not None
+    if args.restore and (args.read_aloud or args.phone_widget or args.dell_monitor_serial):
         parser.error("--restore cannot be combined with install options")
 
     try:
         preflight(args)
         if args.dry_run:
-            archive = PAYLOAD / "tela-circle-nord.tar.xz"
-            changes = changes_for(install_plan(args), hashlib.sha256(archive.read_bytes()).hexdigest())
+            changes = changes_for(install_plan(args), hashlib.sha256(ICON_ARCHIVE.read_bytes()).hexdigest())
             print(f"Would update {len(changes)} paths in {ROOTS['config']} and {ROOTS['data']}.")
             return
         STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -384,14 +423,19 @@ def main():
                 restore(backup, keys)
                 print(f"Restored {len(keys)} paths. Log in to Plasma to use the restored settings.")
                 return
-            archive = PAYLOAD / "tela-circle-nord.tar.xz"
-            changes = changes_for(install_plan(args), hashlib.sha256(archive.read_bytes()).hexdigest())
+            changes = changes_for(install_plan(args), hashlib.sha256(ICON_ARCHIVE.read_bytes()).hexdigest())
             if not changes:
                 print("Z0 OS is already installed.")
                 return
-            backup = apply(changes, archive)
+            backup = apply(changes, ICON_ARCHIVE)
             subprocess.run(["fc-cache", str(ROOTS["data"] / "fonts")], check=False)
             print(f"Installed Z0 OS. Backup: {backup}")
+            if args.phone_widget:
+                phone_setup = runpy.run_path(str(OPTIONAL / "phone-widget/install.py"))
+                try:
+                    phone_setup["reload_background"](ROOTS, changes)
+                except (OSError, subprocess.SubprocessError):
+                    print("The Phone reconnect service will load when the user session restarts.")
             print("Log in to Plasma to use the new settings.")
     except (ValueError, OSError, subprocess.SubprocessError, tarfile.TarError) as error:
         parser.exit(1, f"setup: {error}\n")

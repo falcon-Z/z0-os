@@ -40,35 +40,39 @@
   </defs>
   <rect id="hint-tile-center" height="5" style="fill:#ff6600" width="5" x="0" y="0"/>
   <g id="top" transform="translate(6,10) scale(1,1.5) translate(-6,-10) translate(6,10)">
-    <rect id="rect4152" height="6" style="opacity:0.70;fill:currentColor" class="ColorScheme-Background" width="32" x="0" y="0"/>
-    <path style="opacity:0.5" d="M 0,0 V 1 H 32 V 0 Z" id="path1337" class="ColorScheme-Background" fill="currentColor"/>
+    <rect id="rect4152" height="6" style="opacity:0.64;fill:#191919" width="32" x="0" y="0"/>
+    <path style="opacity:0.17;fill:#fff" d="M 0,0 V 1 H 32 V 0 Z" id="path1337"/>
   </g>
   <g id="bottom" transform="translate(6,48) scale(1,1.5) translate(-6,-48) translate(6,48)">
-    <rect id="rect4148" height="6" style="opacity:0.70;fill:currentColor" class="ColorScheme-Background" width="32" x="0" y="0"/>
-    <path style="opacity:0.5" d="M 0,5 V 6 H 32 V 5 Z" id="path1671" class="ColorScheme-Background" fill="currentColor"/>
+    <rect id="rect4148" height="6" style="opacity:0.64;fill:#191919" width="32" x="0" y="0"/>
+    <path style="opacity:0.07;fill:#fff" d="M 0,5 V 6 H 32 V 5 Z" id="path1671"/>
   </g>
   <g id="left" transform="translate(0,16) scale(1.5,1) translate(-0,-16) translate(0,16)">
-    <rect id="rect4144" height="32" style="opacity:0.70;fill:currentColor" class="ColorScheme-Background" width="6" x="0" y="0"/>
-    <path style="opacity:0.5" d="M 0,32 H 1 V 0 H 0 Z" id="path1785" class="ColorScheme-Background" fill="currentColor"/>
+    <rect id="rect4144" height="32" style="opacity:0.64;fill:#191919" width="6" x="0" y="0"/>
+    <path style="opacity:0.10;fill:#fff" d="M 0,32 H 1 V 0 H 0 Z" id="path1785"/>
   </g>
   <g id="right" transform="translate(38,16) scale(1.5,1) translate(-38,-16) translate(38,16)">
-    <rect id="rect4140" height="32" style="opacity:0.70;fill:currentColor" class="ColorScheme-Background" width="6" x="0" y="0"/>
-    <path style="opacity:0.5" d="M 5,32 H 6 V 0 H 5 Z" id="path1902" class="ColorScheme-Background" fill="currentColor"/>
+    <rect id="rect4140" height="32" style="opacity:0.64;fill:#191919" width="6" x="0" y="0"/>
+    <path style="opacity:0.10;fill:#fff" d="M 5,32 H 6 V 0 H 5 Z" id="path1902"/>
   </g>
   <g id="center" transform="translate(6,16)">
-    <rect id="rect4138" height="32" style="opacity:0.70;fill:currentColor" class="ColorScheme-Background" width="32" x="0" y="0"/>
+    <rect id="rect4138" height="32" style="opacity:0.64;fill:#191919" width="32" x="0" y="0"/>
   </g>
   <g id="topleft" transform="translate(0,10) scale(1.5,1.5) translate(-0,-10) translate(0,10)">
-    <path d="M 0,6 H 6 V 0 C 2,0 0,2 0,6 Z" style="opacity:0.70;fill:currentColor" class="ColorScheme-Background" id="path3115" sodipodi:nodetypes="cccc"/>
+    <path d="M 0,6 H 6 V 0 C 2,0 0,2 0,6 Z" style="opacity:0.64;fill:#191919" id="path3115" sodipodi:nodetypes="cccc"/>
+    <path id="rim-topleft" d="M .4,6 C .4,2.2 2.2,.4 6,.4" fill="none" stroke="#fff" stroke-opacity="0.17" stroke-width=".8"/>
   </g>
   <g id="topright" transform="translate(38,10) scale(1.5,1.5) translate(-38,-10) translate(38,10)">
-    <path d="M 0,0 V 6 H 6 C 6,2 4,0 0,0 Z" style="opacity:0.70;fill:currentColor" class="ColorScheme-Background" id="path3118" sodipodi:nodetypes="cccc"/>
+    <path d="M 0,0 V 6 H 6 C 6,2 4,0 0,0 Z" style="opacity:0.64;fill:#191919" id="path3118" sodipodi:nodetypes="cccc"/>
+    <path id="rim-topright" d="M 0,.4 C 3.8,.4 5.6,2.2 5.6,6" fill="none" stroke="#fff" stroke-opacity="0.17" stroke-width=".8"/>
   </g>
   <g id="bottomleft" transform="translate(0,48) scale(1.5,1.5) translate(-0,-48) translate(0,48)">
-    <path d="M 6,6 V 0 H 0 c 0,4 2,6 6,6 z" style="opacity:0.70;fill:currentColor" class="ColorScheme-Background" id="path3124" sodipodi:nodetypes="cccc"/>
+    <path d="M 6,6 V 0 H 0 c 0,4 2,6 6,6 z" style="opacity:0.64;fill:#191919" id="path3124" sodipodi:nodetypes="cccc"/>
+    <path id="rim-bottomright" d="M 5.6,0 C 5.6,3.8 3.8,5.6 0,5.6" fill="none" stroke="#fff" stroke-opacity="0.07" stroke-width=".8"/>
   </g>
   <g id="bottomright" transform="translate(38,48) scale(1.5,1.5) translate(-38,-48) translate(38,48)">
-    <path d="M 0,6 V 0 H 6 C 6,4 4,6 0,6 Z" style="opacity:0.70;fill:currentColor" class="ColorScheme-Background" id="path3121" sodipodi:nodetypes="cccc"/>
+    <path d="M 0,6 V 0 H 6 C 6,4 4,6 0,6 Z" style="opacity:0.64;fill:#191919" id="path3121" sodipodi:nodetypes="cccc"/>
+    <path id="rim-bottomleft" d="M 6,5.6 C 2.2,5.6 .4,3.8 .4,0" fill="none" stroke="#fff" stroke-opacity="0.07" stroke-width=".8"/>
   </g>
   <rect id="hint-top-margin" height="4" style="fill:#ff00ff;stroke-width:0.999996" width="4" x="20" y="10"/>
   <rect id="hint-bottom-margin" height="4" style="fill:#ff00ff;stroke-width:0.999996" width="4" x="20" y="50"/>

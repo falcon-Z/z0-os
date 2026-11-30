@@ -8,6 +8,7 @@ CursorShape=1
 
 [General]
 Command=fish
+InvertSelectionColors=false
 Name=Default
 Parent=FALLBACK/
 

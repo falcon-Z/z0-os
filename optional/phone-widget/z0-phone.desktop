@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name=Phone Apps
+Comment=Find and open Android apps on your desktop
+Type=Service
+Icon=phone-apple-iphone-symbolic
+X-KDE-PluginInfo-Name=z0-phone
+X-KDE-PluginInfo-EnabledByDefault=true
+X-Plasma-API=DBus
+X-Plasma-DBusRunner-Service=org.z0os.PhoneRunner
+X-Plasma-DBusRunner-Path=/runner
+X-Plasma-Request-Actions-Once=true
+X-Plasma-Runner-Min-Letter-Count=2
+X-Plasma-Runner-Match-Regex=^(?i:phmirror$|(?:ph|phone)(?:$|[[:space:]]))
+X-Plasma-Runner-Syntaxes=ph,ph :q:,phmirror,ph mirror,ph refresh,ph auto
+X-Plasma-Runner-Syntax-Descriptions=Show phone apps,Open an Android app,Mirror the phone screen,Mirror the phone screen,Refresh the phone app list,Toggle phone auto-connect
