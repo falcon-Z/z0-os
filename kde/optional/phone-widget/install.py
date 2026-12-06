@@ -16,6 +16,7 @@ import tempfile
 SOURCE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIDGET = "org.z0os.phone"
+PLACEMENT_SCRIPT = "z0-phone-placement"
 SERVICE = "org.z0os.PhoneRunner"
 AUTOCONNECT = "phone-auto-connect.service"
 LEGACY_RUNNER = HOME / ".local/libexec/phone-runner"
@@ -77,7 +78,7 @@ def systemd_path(path):
     return f'"{quoted}"'
 
 
-def build_plan(config, data, serial=None):
+def build_runner_plan(config, data, serial=None):
     adb = find_tool("adb", HOME / "Android/Sdk/platform-tools/adb")
     scrcpy = find_tool("scrcpy", HOME / ".local/bin/scrcpy")
     help_text = output(scrcpy, "--help")
@@ -109,14 +110,20 @@ def build_plan(config, data, serial=None):
             "[Install]\nWantedBy=default.target\n"
         ).encode(),
         ("data", "z0-phone/phone-runner.py"): (SOURCE / "phone-runner.py").read_bytes(),
-        ("data", "krunner/dbusplugins/z0-phone.desktop"): (SOURCE / "z0-phone.desktop").read_bytes(),
         ("data", f"dbus-1/services/{SERVICE}.service"): service.encode(),
     }
     if not unit.is_file() or enabled.is_symlink():
         plan["config", f"systemd/user/default.target.wants/{AUTOCONNECT}"] = Path("..") / AUTOCONNECT
-    for asset in sorted((SOURCE / WIDGET).rglob("*")):
-        if asset.is_file():
-            plan["data", f"plasma/plasmoids/{asset.relative_to(SOURCE)}"] = asset.read_bytes()
+    return plan
+
+
+def build_plan(config, data, serial=None):
+    plan = build_runner_plan(config, data, serial)
+    plan["data", "krunner/dbusplugins/z0-phone.desktop"] = (SOURCE / "z0-phone.desktop").read_bytes()
+    for directory, package in (("plasma/plasmoids", WIDGET), ("kwin/scripts", PLACEMENT_SCRIPT)):
+        for asset in sorted((SOURCE / package).rglob("*")):
+            if asset.is_file():
+                plan["data", f"{directory}/{asset.relative_to(SOURCE)}"] = asset.read_bytes()
     return plan
 
 
@@ -160,6 +167,15 @@ def reload_background(roots, changes):
         subprocess.run(["systemctl", "--user", "try-restart", AUTOCONNECT], check=True, timeout=15)
     if (roots["config"] / "systemd/user/default.target.wants" / AUTOCONNECT).is_symlink():
         subprocess.run(["systemctl", "--user", "start", AUTOCONNECT], check=True, timeout=15)
+    if any(key.startswith(f"kwin/scripts/{PLACEMENT_SCRIPT}/") for _, key in changes):
+        import dbus
+
+        bus = dbus.SessionBus()
+        if bus.name_has_owner("org.kde.KWin"):
+            scripting = bus.get_object("org.kde.KWin", "/Scripting")
+            scripting.unloadScript(PLACEMENT_SCRIPT, dbus_interface="org.kde.kwin.Scripting", timeout=10)
+            kwin = bus.get_object("org.kde.KWin", "/KWin")
+            kwin.reconfigure(dbus_interface="org.kde.KWin", timeout=10)
 
 
 def reload_session(roots, changes):

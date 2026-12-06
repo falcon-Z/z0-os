@@ -18,6 +18,14 @@ Setup installs the widget, KRunner provider, and reconnect service for your acco
 
 The runner uses standard scrcpy. It also recognizes an existing compatible local navigation build and preserves its audio preferences. Device selection and binary paths are stored per account. [Z0 OS integration](https://github.com/falcon-Z/z0-os)
 
+## Window placement
+
+Open the Phone widget and choose **Window placement**. **Dock left** and **Dock right** open new phone windows against that edge of their monitor, above the panel. You can still move and resize them. **Floating** uses Plasma’s usual window placement and is the default.
+
+## Compact navigation controls
+
+An existing scrcpy navigation build can use the [compact navigation patch](compact-navigation.patch) to reduce the toolbar to 32 pixels and show the current audio output as a phone or monitor icon. Apply the patch to the navigation build’s source tree, rebuild the desktop client, and replace the local navigation executable. The patch expects the version of the navigation build that already has the audio switch.
+
 ## KRunner commands
 
 | Command | Action |

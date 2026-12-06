@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Id": "z0-phone-placement",
+        "Name": "Phone window placement",
+        "Description": "Place Phone windows at the selected screen edge",
+        "EnabledByDefault": true
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-API-Minimum-Version": "6.4",
+    "X-Plasma-MainScript": "code/main.js"
+}

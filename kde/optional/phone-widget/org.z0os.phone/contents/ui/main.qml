@@ -37,6 +37,8 @@ PlasmoidItem {
     property bool opening: false
     property string actionError: ""
     property var apps: []
+    property string windowPlacement: ""
+    property bool savingPlacement: false
 
     toolTipMainText: Plasmoid.title
     toolTipSubText: statusText
@@ -55,14 +57,31 @@ PlasmoidItem {
         statusSource.connectSource(statusCommand);
     }
 
-    function callRunner(method, args, onSuccess, onFailure) {
+    function callRunner(method, args, onSuccess, onFailure, iface = "org.kde.krunner1") {
         DBus.SessionBus.asyncCall({
             service: "org.z0os.PhoneRunner",
             path: "/runner",
-            iface: "org.kde.krunner1",
+            iface: iface,
             member: method,
             arguments: args
         }, onSuccess, onFailure);
+    }
+
+    function setWindowPlacement(placement) {
+        if (placement === windowPlacement) {
+            return;
+        }
+        const previous = windowPlacement;
+        actionError = "";
+        savingPlacement = true;
+        windowPlacement = placement;
+        callRunner("SetWindowPlacement", [placement], () => {
+            savingPlacement = false;
+        }, () => {
+            windowPlacement = previous;
+            savingPlacement = false;
+            actionError = i18n("Couldn’t save window placement.");
+        }, "org.z0os.PhoneRunner");
     }
 
     function launch(appId) {
@@ -84,6 +103,13 @@ PlasmoidItem {
         if (popupVisible) {
             actionError = "";
             checkConnection(true);
+            if (!savingPlacement) {
+                callRunner("GetWindowPlacement", [], reply => {
+                    if (!savingPlacement) {
+                        windowPlacement = reply.value;
+                    }
+                }, () => {}, "org.z0os.PhoneRunner");
+            }
         }
     }
 
@@ -271,6 +297,31 @@ PlasmoidItem {
             verticalAlignment: Text.AlignVCenter
             text: root.apps.length > 0 ? i18n("No matches")
                 : root.connected ? i18n("Loading apps…") : ""
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+
+            PlasmaComponents.Label {
+                Layout.fillWidth: true
+                text: i18n("Window placement")
+            }
+
+            PlasmaComponents.ComboBox {
+                implicitWidth: Kirigami.Units.gridUnit * 7
+                implicitHeight: Kirigami.Units.gridUnit * 1.5
+                Accessible.name: i18n("Window placement")
+                enabled: root.windowPlacement !== "" && !root.savingPlacement
+                textRole: "label"
+                valueRole: "mode"
+                model: [
+                    { label: i18n("Floating"), mode: "floating" },
+                    { label: i18n("Dock left"), mode: "left" },
+                    { label: i18n("Dock right"), mode: "right" }
+                ]
+                currentIndex: indexOfValue(root.windowPlacement)
+                onActivated: root.setWindowPlacement(currentValue)
+            }
         }
 
         PlasmaComponents.Label {

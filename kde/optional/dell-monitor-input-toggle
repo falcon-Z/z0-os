@@ -9,6 +9,11 @@ report_error() {
 }
 
 monitor=(ddcutil --sn @MONITOR_SERIAL@)
+if [[ ${1:-} == --bus ]]; then
+    [[ ${2:-} =~ ^[0-9]+$ ]] || report_error 'Expected a numeric DDC bus.'
+    monitor=(ddcutil --bus "$2")
+    shift 2
+fi
 if ! current_input=$("${monitor[@]}" --terse getvcp 60); then
     report_error 'Could not read the Dell monitor input over DDC/CI.'
 fi

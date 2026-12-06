@@ -9,7 +9,7 @@ import re
 import socket
 import subprocess
 import sys
-from tempfile import NamedTemporaryFile, TemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory, TemporaryFile
 from threading import Lock, Thread
 from time import monotonic, sleep, time
 
@@ -29,6 +29,8 @@ PHONE_SERIAL = SETTINGS["serial"]
 DISCONNECTED = "Connect your phone via USB or turn on Wireless debugging on the same Wi-Fi network."
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "phone-runner" / f"apps-{PHONE_SERIAL}.json"
 AUDIO_CONFIG = CONFIG / "audio.json"
+PLACEMENT_CONFIG = CONFIG / "window-placement"
+PLACEMENTS = ("floating", "left", "right")
 ENV = {**os.environ, "ADB": str(ADB)}
 SERVICE = "org.z0os.PhoneRunner"
 IFACE = "org.kde.krunner1"
@@ -282,7 +284,7 @@ class AudioRouting:
                     self.apply_preference()
 
 
-def launch(transport, package, name, mirror, audio):
+def launch(transport, package, name, mirror, audio, placement):
     try:
         client = SCRCPY_NAVIGATION if SCRCPY_NAVIGATION.is_file() else SCRCPY
         args = [
@@ -299,6 +301,9 @@ def launch(transport, package, name, mirror, audio):
         channel, child = socket.socketpair()
         with channel, child, TemporaryFile() as log:
             environment = {**ENV, "SCRCPY_NAVIGATION_BAR": "1"}
+            if placement != "floating":
+                # KWin reads the launch preference from the SDL window's app ID.
+                environment["SDL_APP_ID"] = f"org.z0os.phone.{placement}"
             pass_fds = ()
             app = package or "mirror"
             if client == SCRCPY_NAVIGATION:
@@ -359,6 +364,26 @@ class PhoneRunner(dbus.service.Object):
         self.pending_launches = set()
         self.pending_lock = Lock()
         self.audio = AudioRouting()
+        try:
+            placement = PLACEMENT_CONFIG.read_text(encoding="utf-8").strip()
+        except (OSError, ValueError):
+            placement = "floating"
+        self.window_placement = placement if placement in PLACEMENTS else "floating"
+
+    @dbus.service.method(SERVICE, out_signature="s")
+    def GetWindowPlacement(self):
+        return self.window_placement
+
+    @dbus.service.method(SERVICE, in_signature="s")
+    def SetWindowPlacement(self, placement):
+        if placement not in PLACEMENTS:
+            raise dbus.exceptions.DBusException("Invalid phone window placement.")
+        if placement != self.window_placement:
+            with TemporaryDirectory(dir=CONFIG) as directory:
+                pending = Path(directory) / PLACEMENT_CONFIG.name
+                pending.write_text(f"{placement}\n", encoding="utf-8")
+                pending.replace(PLACEMENT_CONFIG)
+            self.window_placement = str(placement)
 
     def refresh(self, announce=False):
         if self.refresh_worker and self.refresh_worker.is_alive():
@@ -462,7 +487,7 @@ class PhoneRunner(dbus.service.Object):
                 with self.pending_lock:
                     self.pending_launches.remove(request)
             if transport is not None:
-                launch(transport, package, name, mirror, self.audio)
+                launch(transport, package, name, mirror, self.audio, self.window_placement)
 
         Thread(target=launch_when_ready, daemon=True).start()
 

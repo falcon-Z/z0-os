@@ -1,0 +1,85 @@
+--- a/app/src/screen.c
++++ b/app/src/screen.c
+@@ -18,7 +18,7 @@
+ #include "util/str.h"
+ 
+ #define DISPLAY_MARGINS 96
+-#define NAVIGATION_HEIGHT 44
++#define NAVIGATION_HEIGHT 32
+ 
+ #define DOWNCAST(SINK) container_of(SINK, struct sc_screen, frame_sink)
+ 
+@@ -288,7 +288,7 @@
+ 
+ static SDL_FRect
+ navigation_controls(struct sc_screen *screen, struct sc_size size) {
+-    float max_width = 96.f * navigation_button_count(screen);
++    float max_width = 72.f * navigation_button_count(screen);
+     float width = MIN(max_width, size.width);
+     float height = navigation_height(screen, size);
+     return (SDL_FRect) {(size.width - width) / 2.f, size.height - height,
+@@ -307,36 +307,23 @@
+ }
+ 
+ static void
+-render_audio_route(struct sc_screen *screen, float x, float y, float width,
++render_audio_route(struct sc_screen *screen, float center_x, float center_y,
+                    float scale) {
+     SDL_Renderer *renderer = screen->renderer;
+-    bool computer = screen->audio_route == 'C';
+-    const char *label = computer ? (width < 70 * scale ? "PC" : "Computer")
+-                                : screen->audio_route == 'P' ? "Phone" : "Audio";
+-    float center_x = x + width / 2;
+     SDL_SetRenderDrawColor(renderer, 165, 202, 251, 255);
+-    if (computer) {
+-        SDL_FRect monitor = {center_x - 8 * scale, y + 8 * scale,
++    if (screen->audio_route == 'C') {
++        SDL_FRect monitor = {center_x - 8 * scale, center_y - 7 * scale,
+                              16 * scale, 10 * scale};
+         SDL_RenderRect(renderer, &monitor);
+-        SDL_RenderLine(renderer, center_x, y + 18 * scale,
+-                       center_x, y + 21 * scale);
+-        SDL_RenderLine(renderer, center_x - 4 * scale, y + 21 * scale,
+-                       center_x + 4 * scale, y + 21 * scale);
++        SDL_RenderLine(renderer, center_x, center_y + 3 * scale,
++                       center_x, center_y + 6 * scale);
++        SDL_RenderLine(renderer, center_x - 4 * scale, center_y + 6 * scale,
++                       center_x + 4 * scale, center_y + 6 * scale);
+     } else {
+-        SDL_FRect phone = {center_x - 4 * scale, y + 7 * scale,
++        SDL_FRect phone = {center_x - 4 * scale, center_y - 7 * scale,
+                            8 * scale, 14 * scale};
+         SDL_RenderRect(renderer, &phone);
+-        SDL_RenderPoint(renderer, center_x, y + 18 * scale);
+-    }
+-
+-    if (width >= strlen(label) * 8 * scale) {
+-        float previous_x, previous_y;
+-        SDL_GetRenderScale(renderer, &previous_x, &previous_y);
+-        SDL_SetRenderScale(renderer, scale, scale);
+-        float text_x = center_x / scale - strlen(label) * 4;
+-        SDL_RenderDebugText(renderer, text_x, y / scale + 27, label);
+-        SDL_SetRenderScale(renderer, previous_x, previous_y);
++        SDL_RenderPoint(renderer, center_x, center_y + 4 * scale);
+     }
+ }
+ 
+@@ -421,7 +408,7 @@
+                 break;
+             }
+             case SC_NAVIGATION_AUDIO:
+-                render_audio_route(screen, x, bar.y, width, scale);
++                render_audio_route(screen, center_x, center_y, scale);
+                 break;
+             default:
+                 break;
+@@ -947,7 +934,8 @@
+         goto error_destroy_fps_counter;
+     }
+     if (screen->navigation_bar) {
+-        SDL_SetWindowMinimumSize(screen->window, screen->audio_fd >= 0 ? 200 : 96, 72);
++        SDL_SetWindowMinimumSize(screen->window,
++                                 32 * navigation_button_count(screen), 72);
+     }
+ 
+     screen->renderer = SDL_CreateRenderer(screen->window, NULL);
