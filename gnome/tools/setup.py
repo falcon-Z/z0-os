@@ -32,7 +32,9 @@ TERMINAL = "org.gnome.Ptyxis.desktop"
 PTYXIS = "/org/gnome/Ptyxis/"
 CHROMIUM = "Output/Audio:application.name:Chromium"
 PHONE_APP = "org.z0os.PhoneSearch.desktop"
+PHONE_WIDGET = "z0-phone@z0os.org"
 PHONE_UNIT = "systemd/user/phone-auto-connect.service"
+PHONE_SOURCE = GNOME.parent / "kde/optional/phone-widget"
 DELL_CONFIG = "z0-os/dell-monitor-serial"
 DELL_BRIGHTNESS = "z0-os/gnome-dell-brightness"
 DELL_INPUT = "z0-os/dell-monitor-input-toggle"
@@ -126,6 +128,21 @@ def unpack(value, variant_type, default):
 def get_setting(schema, key, variant_type):
     output = subprocess.check_output(["gsettings", "get", schema, key], text=True)
     return unpack(output.strip(), variant_type, None)
+
+
+def enable_extension(current, uuid):
+    enabled_key = "/org/gnome/shell/enabled-extensions"
+    disabled_key = "/org/gnome/shell/disabled-extensions"
+    enabled = unpack(current.get(enabled_key), "as", None)
+    if enabled is None:
+        enabled = get_setting("org.gnome.shell", "enabled-extensions", "as")
+    disabled = unpack(current.get(disabled_key), "as", [])
+    values = {}
+    if uuid not in enabled:
+        values[enabled_key] = string_list([*enabled, uuid])
+    if uuid in disabled:
+        values[disabled_key] = string_list([item for item in disabled if item != uuid])
+    return values
 
 
 def terminal_settings(settings, snapshot):
@@ -239,18 +256,7 @@ def install_plan(settings):
     if (ROOTS["data"] / "gnome-shell/extensions" / BLUR / "metadata.json").is_file() or (
         Path("/usr/share/gnome-shell/extensions") / BLUR / "metadata.json"
     ).is_file():
-        enabled_key = "/org/gnome/shell/enabled-extensions"
-        disabled_key = "/org/gnome/shell/disabled-extensions"
-        enabled = unpack(settings.get(enabled_key), "as", [])
-        disabled = unpack(settings.get(disabled_key), "as", [])
-        if BLUR not in enabled:
-            if enabled_key not in settings:
-                output = subprocess.check_output(["gsettings", "get", "org.gnome.shell", "enabled-extensions"], text=True)
-                enabled = unpack(output.strip(), "as", [])
-            enabled.append(BLUR)
-            values[enabled_key] = string_list(enabled)
-        if BLUR in disabled:
-            values[disabled_key] = string_list([item for item in disabled if item != BLUR])
+        values.update(enable_extension(settings, BLUR))
 
     files = {("data", wallpaper): (SHARED / "data/wallpapers/z0-os/moon.png").read_bytes()}
     for source_dir in (PAYLOAD / "fira-code", SHARED / "data/fonts/z0-inter"):
@@ -281,18 +287,31 @@ def install_plan(settings):
     return values, files
 
 
-def phone_plan():
+def phone_plan(current, runner_setup):
+    files = runner_setup["build_runner_plan"](ROOTS["config"], ROOTS["data"])
+    for asset in sorted((GNOME / "optional/phone-widget").iterdir()):
+        if asset.is_file():
+            files["data", f"gnome-shell/extensions/{PHONE_WIDGET}/{asset.name}"] = asset.read_bytes()
+    status = PHONE_SOURCE / "org.z0os.phone/contents/tools/phone-status.py"
+    files["data", "z0-phone/phone-status.py"] = status.read_bytes()
+    values = enable_extension(current, PHONE_WIDGET)
+    search_values, search_files = phone_search_plan()
+    return values | search_values, files | search_files
+
+
+def phone_search_plan():
     schema = "org.gnome.desktop.search-providers"
     if get_setting(schema, "disable-external", "b"):
-        raise ValueError("GNOME external search providers are disabled in Settings → Search")
+        print("GNOME search providers are disabled in Settings → Search.")
+        return {}, {}
     data_dirs = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
     user_data = ROOTS["data"].resolve()
     provider_dir = next((path for entry in data_dirs.split(":") if entry and (path := Path(entry).resolve()).is_relative_to(user_data)), None)
     if provider_dir is None:
-        raise ValueError("GNOME's XDG_DATA_DIRS has no per-user search-provider directory")
+        print("GNOME has no per-user search-provider directory in XDG_DATA_DIRS.")
+        return {}, {}
     root = provider_dir.relative_to(user_data) / "gnome-shell/search-providers"
-    kde_phone = runpy.run_path(str(GNOME.parent / "kde/optional/phone-widget/install.py"))
-    files = kde_phone["build_runner_plan"](ROOTS["config"], ROOTS["data"])
+    files = {}
     name = "org.z0os.PhoneSearch"
     destination = "z0-phone/search-provider.py"
     script = locate("data", destination)
@@ -552,8 +571,10 @@ def install(dry_run, phone=False, dell=False):
         raise ValueError("Install the required commands first: " + ", ".join(missing))
     current = user_settings()
     values, files = install_plan(current) if desktop else ({}, {})
+    runner_setup = None
     if phone or (desktop and locate("config", "phone-runner/settings.json").is_file()):
-        phone_values, phone_files = phone_plan()
+        runner_setup = runpy.run_path(str(PHONE_SOURCE / "install.py"))
+        phone_values, phone_files = phone_plan({**current, **values}, runner_setup)
         values.update(phone_values)
         files.update(phone_files)
     if dell or (desktop and (locate("config", DELL_CONFIG).is_file() or shutil.which("ddcutil"))):
@@ -575,29 +596,33 @@ def install(dry_run, phone=False, dell=False):
             changed[key] = content
     files = changed
     print(f"{'Would update' if dry_run else 'Updating'} {len(values)} settings and {len(files)} files.")
-    if dry_run or not (values or files):
+    if dry_run:
         return
-    saved = rollback_backup(files, {key: current.get(key) for key in values})
-    try:
-        for path, content in files.items():
-            target = locate(*path)
-            if content is None:
-                target.unlink()
-            elif isinstance(content, Path):
-                atomic_link(target, content)
-            else:
-                atomic_write(target, content)
-        write_settings(values)
-    except (GLib.Error, OSError, ValueError, subprocess.CalledProcessError):
-        restore(saved, *load_backup(saved))
-        raise
-    print(f"Rollback backup: {saved}")
-    unit = Path(PHONE_UNIT).name
-    if ("config", PHONE_UNIT) in files:
-        subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
-    if ("config", f"systemd/user/default.target.wants/{unit}") in files:
-        subprocess.run(["systemctl", "--user", "start", unit], check=True)
-    if desktop:
+    if values or files:
+        saved = rollback_backup(files, {key: current.get(key) for key in values})
+        try:
+            for path, content in files.items():
+                target = locate(*path)
+                if content is None:
+                    target.unlink()
+                elif isinstance(content, Path):
+                    atomic_link(target, content)
+                else:
+                    atomic_write(target, content)
+            write_settings(values)
+        except (GLib.Error, OSError, ValueError, subprocess.CalledProcessError):
+            restore(saved, *load_backup(saved))
+            raise
+        print(f"Rollback backup: {saved}")
+    if runner_setup:
+        runner_paths = {
+            ("config", PHONE_UNIT), ("config", "phone-runner/settings.json"), ("data", "z0-phone/phone-runner.py"),
+            ("data", "dbus-1/services/org.z0os.PhoneRunner.service"),
+        }
+        runner_setup["reload_background"](ROOTS, runner_paths & files.keys())
+        if ("data", f"gnome-shell/extensions/{PHONE_WIDGET}/extension.js") in files:
+            print("The Phone widget loads on the next GNOME sign-in.")
+    if desktop and (values or files):
         refresh_fonts()
 
 
@@ -615,7 +640,7 @@ def main():
     mode.add_argument("--dry-run", action="store_true", help="preview changes without writing")
     mode.add_argument("--backup", action="store_true", help="capture a private desktop snapshot in your home directory")
     mode.add_argument("--restore", type=Path, metavar="BACKUP", help="restore a backup or roll back an install")
-    parser.add_argument("--phone", action="store_true", help="install the phone search provider")
+    parser.add_argument("--phone", action="store_true", help="install the phone widget, search and auto-connect")
     parser.add_argument("--dell-monitor", action="store_true", help="install the Dell monitor controls and shortcuts")
     args = parser.parse_args()
     if (args.phone or args.dell_monitor) and (args.backup or args.restore):
@@ -648,7 +673,7 @@ def main():
                 print(f"Restored {count} settings and {len(paths)} files. Prior state: {saved}")
             else:
                 install(False, args.phone, args.dell_monitor)
-    except (GLib.Error, KeyError, OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (GLib.Error, KeyError, OSError, ValueError, subprocess.SubprocessError) as error:
         message = error.stderr.strip() if isinstance(error, subprocess.CalledProcessError) and error.stderr else str(error)
         parser.exit(1, f"setup: {message}\n")
 

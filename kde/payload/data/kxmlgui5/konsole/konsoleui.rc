@@ -66,12 +66,5 @@
     <ActionProperties scheme="Default">
         <Action name="new-tab" shortcut="Ctrl+T" />
         <Action name="new-window" shortcut="Ctrl+N" />
-        <Action name="split-view-left-right" shortcut="Ctrl+9" />
-        <Action name="split-view-top-bottom" shortcut="Ctrl+0" />
-        <Action name="split-view-auto" shortcut="Ctrl+8" />
-        <Action name="focus-view-left" shortcut="Ctrl+Left" />
-        <Action name="focus-view-right" shortcut="Ctrl+Right" />
-        <Action name="focus-view-above" shortcut="Ctrl+Up" />
-        <Action name="focus-view-below" shortcut="Ctrl+Down" />
     </ActionProperties>
 </gui>

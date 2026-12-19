@@ -1,0 +1,6 @@
+{
+  "uuid": "z0-phone@z0os.org",
+  "name": "Z0 Phone",
+  "description": "Check your Android connection, mirror your phone and open its apps.",
+  "shell-version": ["51"]
+}

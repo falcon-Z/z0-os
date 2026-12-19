@@ -11,18 +11,22 @@ The installer applies GNOME dark mode and the moon wallpaper. It restores the ma
 
 Keep GNOME in dark mode. Preserve the `prefer-dark` value of `org.gnome.desktop.interface color-scheme` when changing appearance settings.
 
-## Phone search and mirroring
+## Phone widget, search and mirroring
 
-For a phone already paired with the KDE setup, reuse the configured ADB device and scrcpy runner.
+Install ADB and a current scrcpy release. Setup reuses an existing Z0 Phone configuration or selects the single Android phone already authorized in ADB.
 
 ```sh
 ./gnome/setup.sh --phone --dry-run
 ./gnome/setup.sh --phone
 ```
 
-Press Super, type `kdeconnect WhatsApp`, and press Enter on the WhatsApp result. Other app names work the same way. `ph WhatsApp` is the KDE shortcut for the same action. Use `phmirror` to mirror the full screen or `ph refresh` to update the phone app list.
+After signing back into GNOME Shell 51, open the phone icon in the top bar to check the connection, reconnect, mirror the screen, or find and launch an app. The icon dims when the phone is disconnected.
 
-Unlock the phone and connect it by USB or Android Wireless debugging to open apps. The search provider uses a per-user directory already in the GNOME session's `XDG_DATA_DIRS`. On Fedora this is the user's Flatpak export directory. The normal GNOME setup includes phone search when the phone runner is already configured.
+You can also press Super and search for `kdeconnect WhatsApp` or `ph WhatsApp`. Use `phmirror` to mirror the full screen or `ph refresh` to update the phone app list.
+
+The auto-connect service starts with your systemd user manager. It checks immediately, retries while the phone is away, and checks again after resume or a network change. The service normally starts at sign-in. On systems where you want the user manager to start at boot before sign-in, `loginctl enable-linger` enables that account-wide setting. It also keeps the account's other enabled user services running outside desktop sessions.
+
+Use an authorized USB connection or leave Android Wireless debugging on and both devices on the same network. Unlock the phone to open apps. GNOME setup includes the phone integration when the phone runner is already configured. Super search uses a per-user directory in the GNOME session's `XDG_DATA_DIRS`, usually the user's Flatpak export directory on Fedora.
 
 ## Dell monitor controls
 

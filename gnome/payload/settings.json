@@ -5,7 +5,6 @@
     "cursor-size": null,
     "cursor-theme": null,
     "document-font-name": "'Inter  14'",
-    "enable-animations": "true",
     "enable-hot-corners": "false",
     "font-name": "'Inter  14'",
     "gtk-theme": null,
@@ -16,15 +15,9 @@
     "toolbar-style": null,
     "toolkit-accessibility": "true"
   },
-  "org/gnome/desktop/a11y/applications": {
-    "screen-magnifier-enabled": "true",
-    "screen-reader-enabled": "false"
-  },
   "org/gnome/desktop/a11y/magnifier": {
     "caret-tracking": "'none'",
-    "cross-hairs-length": "58",
     "focus-tracking": "'none'",
-    "mag-factor": "4.0",
     "mouse-tracking": "'push'"
   },
   "org/gnome/desktop/wm/preferences": {

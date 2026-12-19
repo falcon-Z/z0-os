@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Search a paired Android phone from KRunner and launch apps with scrcpy."""
 
-from fcntl import LOCK_EX, flock
+from fcntl import LOCK_EX, LOCK_NB, flock
 import json
 import os
 from pathlib import Path
@@ -10,13 +10,13 @@ import socket
 import subprocess
 import sys
 from tempfile import NamedTemporaryFile, TemporaryDirectory, TemporaryFile
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 from time import monotonic, sleep, time
 
 import dbus
 import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
-from gi.repository import GLib
+from gi.repository import Gio, GLib
 
 
 HOME = Path.home()
@@ -40,6 +40,8 @@ APP_LINE = re.compile(r"^ [*-] (.+?)[ \t]+([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)+)$",
 COMMAND = re.compile(r"^(?:ph|phone)(?:\s+(.*))?$", re.IGNORECASE)
 KEYGUARD = re.compile(r"(?m)^[ \t]*KeyguardServiceDelegate[ \t]*\r?\n[ \t]+showing=(true|false)\b")
 UNLOCK_WAIT_SECONDS = 90
+RECONNECT_INTERVALS = (2, 4, 8)
+CONNECTED_INTERVAL = 15
 
 
 def capture(args, timeout):
@@ -55,10 +57,16 @@ def capture(args, timeout):
 
 def phone_transport(recover=False):
     transports = []
+    offline = set()
     for line in capture([ADB, "devices"], 4).splitlines():
         columns = line.split()
-        if len(columns) >= 2 and columns[1] == "device":
-            transports.append(columns[0])
+        if len(columns) < 2:
+            continue
+        transport, state = columns[:2]
+        if state == "device":
+            transports.append(transport)
+        elif state == "offline":
+            offline.add(transport)
 
     usb = [transport for transport in transports if transport == PHONE_SERIAL]
     wireless = [transport for transport in transports if transport.startswith(f"adb-{PHONE_SERIAL}-")]
@@ -72,13 +80,27 @@ def phone_transport(recover=False):
             return transport
 
     if recover:
-        for transport in wireless:
+        return recover_transport(offline, wireless)
+    raise RuntimeError(DISCONNECTED)
+
+
+def recover_transport(offline, wireless):
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    with (CACHE.parent / "connect.lock").open("a") as lock:
+        try:
+            flock(lock, LOCK_EX | LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError(DISCONNECTED) from None
+
+        # Reconnect only transports belonging to the configured hardware serial.
+        stale = sorted(transport for transport in offline
+                       if transport == PHONE_SERIAL or transport.startswith(f"adb-{PHONE_SERIAL}-"))
+        for transport in [*stale, *wireless]:
             try:
                 capture([ADB, "-s", transport, "reconnect"], 3)
+                return phone_transport()
             except (OSError, RuntimeError, subprocess.TimeoutExpired):
                 continue
-
-        # ADB can discover the paired phone without attaching it after an unlock.
         for line in capture([ADB, "mdns", "services"], 3).splitlines():
             columns = line.split()
             if len(columns) != 3:
@@ -86,11 +108,12 @@ def phone_transport(recover=False):
             name, kind, endpoint = columns
             if name.startswith(f"adb-{PHONE_SERIAL}-") and kind == "_adb-tls-connect._tcp":
                 try:
+                    if endpoint in offline:
+                        capture([ADB, "-s", endpoint, "reconnect"], 3)
                     capture([ADB, "connect", endpoint], 5)
                     return phone_transport()
                 except (OSError, RuntimeError, subprocess.TimeoutExpired):
                     continue
-
     raise RuntimeError(DISCONNECTED)
 
 
@@ -116,8 +139,34 @@ def refresh_catalog(transport=None):
 
 
 def keep_connected():
+    def cache_apps(transport):
+        try:
+            print(f"Cached {refresh_catalog(transport)} phone apps.", flush=True)
+        except (OSError, RuntimeError, subprocess.TimeoutExpired):
+            print("The phone is connected. The app list will be retried.", flush=True)
+
+    def resumed(_bus, _sender, _path, _interface, _signal, args):
+        if not args.unpack()[0]:
+            changed.set()
+
+    changed = Event()
+    monitor = Gio.NetworkMonitor.get_default()
+    monitor.connect("network-changed", lambda *_: changed.set())
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+    except GLib.Error:
+        print("Could not subscribe to system resume events.", flush=True)
+    else:
+        bus.signal_subscribe(
+            "org.freedesktop.login1", "org.freedesktop.login1.Manager", "PrepareForSleep",
+            "/org/freedesktop/login1", None, Gio.DBusSignalFlags.NONE, resumed,
+        )
+    Thread(target=GLib.MainLoop().run, daemon=True).start()
     connected = False
-    print("Checking the paired phone every 30 seconds.", flush=True)
+    failures = 0
+    catalog_worker = None
+    next_catalog = 0
+    print("Looking for the paired phone.", flush=True)
     while True:
         try:
             if not connected:
@@ -128,16 +177,21 @@ def keep_connected():
             if connected:
                 print("Waiting for the phone to reconnect.", flush=True)
             connected = False
+            interval = RECONNECT_INTERVALS[failures]
+            failures = min(failures + 1, len(RECONNECT_INTERVALS) - 1)
         else:
             if not connected:
                 print("Phone connected.", flush=True)
             connected = True
-            if not CACHE.exists():
-                try:
-                    print(f"Cached {refresh_catalog(transport)} phone apps.", flush=True)
-                except (OSError, RuntimeError, subprocess.TimeoutExpired):
-                    print("The phone is connected. The app list will be retried.", flush=True)
-        sleep(30)
+            failures = 0
+            interval = CONNECTED_INTERVAL
+            if monotonic() >= next_catalog and not CACHE.exists() and not (catalog_worker and catalog_worker.is_alive()):
+                next_catalog = monotonic() + 30
+                catalog_worker = Thread(target=cache_apps, args=(transport,), daemon=True)
+                catalog_worker.start()
+        if changed.wait(interval):
+            changed.clear()
+            failures = 0
 
 
 def auto_connect_enabled():
@@ -165,7 +219,7 @@ def notify(message):
 def wait_for_unlocked_phone(name):
     deadline = monotonic() + UNLOCK_WAIT_SECONDS
     next_recovery = float("-inf")
-    prompted = False
+    previous_notice = None
     wake_requested = False
     while monotonic() < deadline:
         now = monotonic()
@@ -174,21 +228,27 @@ def wait_for_unlocked_phone(name):
             next_recovery = now + 6
         try:
             transport = phone_transport(recover=recover)
-            adb = [ADB, "-s", transport, "shell"]
-            policy = capture([*adb, "dumpsys", "window", "policy"], 4)
-            lock = KEYGUARD.search(policy)
-            if lock is None or lock[1] == "false":
-                return transport
-            if not wake_requested:
-                wake_requested = True
-                capture([*adb, "input", "keyevent", "KEYCODE_WAKEUP"], 3)
         except (OSError, RuntimeError, subprocess.TimeoutExpired):
-            pass
-        if not prompted:
-            notify(f"Unlock your phone to open {name}. If it is disconnected, check Wi-Fi or USB. This request will wait up to 90 seconds.")
-            prompted = True
+            notice = f"Phone disconnected. Turn on Wireless debugging or connect by USB to open {name}."
+        else:
+            adb = [ADB, "-s", transport, "shell"]
+            notice = f"Connected to your phone. Waiting for it to respond before opening {name}."
+            try:
+                policy = capture([*adb, "dumpsys", "window", "policy"], 4)
+                lock = KEYGUARD.search(policy)
+                if lock is None or lock[1] == "false":
+                    return transport
+                notice = f"Unlock your phone to open {name}."
+                if not wake_requested:
+                    wake_requested = True
+                    capture([*adb, "input", "keyevent", "KEYCODE_WAKEUP"], 3)
+            except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                pass
+        if notice != previous_notice:
+            notify(f"{notice} This request will wait up to {UNLOCK_WAIT_SECONDS} seconds.")
+            previous_notice = notice
         sleep(2)
-    notify(f"Timed out waiting for your phone. Start {name} again when the phone is unlocked and connected.")
+    notify(f"Stopped waiting for your phone. Try opening {name} again when your phone is connected and unlocked.")
     return None
 
 

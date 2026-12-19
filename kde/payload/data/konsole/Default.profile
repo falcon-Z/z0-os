@@ -1,7 +1,7 @@
 [Appearance]
 AntiAliasFonts=true
 ColorScheme=WhiteOnBlack
-Font=Noto Sans Mono,22,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0
+Font=Fira Code,22,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0
 
 [Cursor Options]
 CursorShape=1

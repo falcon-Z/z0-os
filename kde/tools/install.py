@@ -151,15 +151,6 @@ def apply_kwin(groups):
     groups["[Desktops]"] = update(groups["[Desktops]"], {
         f"Id_{index}": desktop_id for index, desktop_id in enumerate(desktop_ids, 1)
     })
-    output_config = ROOTS["config"] / "kwinoutputconfig.json"
-    if output_config.is_file():
-        sections = json.loads(output_config.read_text())
-        outputs = next((section["data"] for section in sections if section.get("name") == "outputs"), [])
-        tiles = '{"layoutDirection":"horizontal","tiles":[{"width":0.25},{"width":0.5},{"width":0.25}]}'
-        for desktop in desktop_ids:
-            for output in outputs:
-                if "uuid" in output:
-                    groups[f"[Tiling][{desktop}][{output['uuid']}]"] = f"padding=4\ntiles={tiles}"
 
 
 def install_plan(args):
@@ -171,6 +162,10 @@ def install_plan(args):
     for source in sorted((PAYLOAD / "data").rglob("*")):
         if source.is_file():
             plan["data", str(source.relative_to(PAYLOAD / "data"))] = source.read_bytes()
+
+    for source in (REPO.parent / "gnome/payload/fira-code").iterdir():
+        if source.is_file():
+            plan["data", f"fonts/fira-code/{source.name}"] = source.read_bytes()
 
     kdeglobals = (bundled / "kdeglobals").read_text()
     desktop_palette = sections(kdeglobals)

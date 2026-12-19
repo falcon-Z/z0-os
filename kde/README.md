@@ -26,14 +26,12 @@ Setup prints the path of a backup containing every item it changes. To undo the 
 - Z0 Monochrome colors across Plasma, Breeze Qt and GTK, and Konsole's window chrome. Light labels sit on graphite menu and dropdown highlights, and selected files and text stay visible when focus moves away.
 - Breeze Frosted panels, Breeze window decorations and cursors, Arcticons Dark, Inter and Hack fonts, GTK dark styling, the moon wallpaper and lock screen, and the configured Watch Dogs splash. Arcticons gives the pinned apps and folders white outlines, with Breeze Dark providing fallback icons on Plasma.
 - Floating top panel with the global menu, clock and tray. Power Management is under the tray arrow. The 36 px floating bottom dock includes the captured pins and Show Desktop.
-- Global shortcuts, two starting virtual desktops with Dynamic Workspaces, centered window placement, and three-column tiling. Panels use a 64% charcoal tint over blur, with denser popups and tooltips for legibility. Konsole uses a 76% tinted background with blur and keeps the text fully opaque.
-- Konsole's default Fish profile, Noto Sans Mono at 22 pt, White on Black terminal colors, bar cursor, saved shortcuts, and Fish prompt. The terminal preference also points to Konsole. The Unix account's login shell is independent of this setting.
+- Global shortcuts, two starting virtual desktops with Dynamic Workspaces, centered window placement. Panels use a 64% charcoal tint over blur, with denser popups and tooltips for legibility. Konsole uses a 76% tinted background with blur and keeps the text fully opaque.
+- Konsole's default Fish profile, Fira Code at 22 pt, White on Black terminal colors, bar cursor, saved shortcuts, and Fish prompt. The terminal preference also points to Konsole. The Unix account's login shell is independent of this setting.
 
 | Konsole action | Shortcut |
 | --- | --- |
 | New tab / window | Ctrl+T / Ctrl+N |
-| Split left–right / top–bottom / auto | Ctrl+9 / Ctrl+0 / Ctrl+8 |
-| Focus a neighboring pane | Ctrl+Arrow |
 | Copy / paste | Ctrl+C / Ctrl+V, plus the captured Shift and Insert variants |
 | Close session / find | Ctrl+W or Ctrl+Shift+W / Ctrl+F |
 

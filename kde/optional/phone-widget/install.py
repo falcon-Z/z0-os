@@ -84,7 +84,7 @@ def build_runner_plan(config, data, serial=None):
     help_text = output(scrcpy, "--help")
     if not all(option in help_text for option in ("--list-apps", "--new-display", "--keep-active")):
         raise ValueError("Install a current scrcpy release with app listing and virtual display support.")
-    output("/usr/bin/python3", "-c", "import dbus; from gi.repository import GLib")
+    output("/usr/bin/python3", "-c", "import dbus; from gi.repository import Gio, GLib")
     settings_path = config / "phone-runner/settings.json"
     if serial is None and settings_path.is_file():
         serial = json.loads(settings_path.read_text()).get("serial")
@@ -106,7 +106,7 @@ def build_runner_plan(config, data, serial=None):
             "[Unit]\nDescription=Keep the selected Android phone connected over ADB\n\n"
             "[Service]\n"
             f"ExecStart=/usr/bin/python3 {systemd_path(runner)} --keep-connected\n"
-            "Restart=on-failure\nRestartSec=10s\n\n"
+            "Restart=on-failure\nRestartSec=2s\n\n"
             "[Install]\nWantedBy=default.target\n"
         ).encode(),
         ("data", "z0-phone/phone-runner.py"): (SOURCE / "phone-runner.py").read_bytes(),
