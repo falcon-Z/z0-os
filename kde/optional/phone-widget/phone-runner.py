@@ -106,7 +106,7 @@ def recover_transport(offline, wireless):
             if len(columns) != 3:
                 continue
             name, kind, endpoint = columns
-            if name.startswith(f"adb-{PHONE_SERIAL}-") and kind == "_adb-tls-connect._tcp":
+            if name.startswith(f"adb-{PHONE_SERIAL}-") and kind.rstrip(".") == "_adb-tls-connect._tcp":
                 try:
                     if endpoint in offline:
                         capture([ADB, "-s", endpoint, "reconnect"], 3)
@@ -491,6 +491,9 @@ class PhoneRunner(dbus.service.Object):
         search = " ".join((command[1] or "").casefold().split())
         if search == "mirror":
             return [mirror]
+        reconnect = runner_match("connect", "Check phone connection", "Reconnect over Wi-Fi or check USB debugging", 0.95)
+        if search in ("connect", "reconnect", "status"):
+            return [reconnect]
         if search == "refresh":
             return [runner_match("refresh", "Refresh phone apps", "Read the installed apps from your phone", 1.0)]
         if search == "auto":
@@ -501,7 +504,7 @@ class PhoneRunner(dbus.service.Object):
 
         results = []
         if not search:
-            results.append(mirror)
+            results.extend([mirror, reconnect])
         apps = self.catalog()
         for package, name in sorted(apps.items(), key=lambda app: app[1].casefold()):
             label = name.casefold()
@@ -522,6 +525,17 @@ class PhoneRunner(dbus.service.Object):
     def Run(self, result_id, action_id):
         if result_id in ("enable", "disable"):
             Thread(target=set_auto_connect, args=(result_id == "enable",), daemon=True).start()
+            return
+        if result_id == "connect":
+            def reconnect():
+                try:
+                    phone_transport(recover=True)
+                except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                    notify(DISCONNECTED)
+                else:
+                    notify("Phone connected. Type ph followed by an app name.")
+                    self.refresh()
+            Thread(target=reconnect, daemon=True).start()
             return
         if result_id == "refresh":
             self.refresh(announce=True)

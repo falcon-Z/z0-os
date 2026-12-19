@@ -22,13 +22,12 @@ Apply this stage first, including in a live environment, without administrator p
 - Enable dynamic workspaces. KDE uses the bundled Dynamic Workspaces script; GNOME uses its native workspaces setting.
 - Apply the saved KDE panel and dock layout, Z0 Monochrome palette, Breeze Frosted theme, Arcticons Dark icons and Breeze cursor on installed KDE systems.
 - Configure Blur My Shell on installed GNOME systems.
-- Offer visual themes, icons, cursors and layout customization as optional choices in a live session.
 
 The user's existing animation settings, display configuration and KWin custom tiling configuration are preserved.
 
 ## 3. Keyboard shortcuts
 
-- KDE: Super opens KRunner, Super+A and Super+Shift+A walk through activities. The Plasma application launcher and Alt+F3 window operations menu shortcuts are disabled.
+- KDE: Super opens KRunner in the center of the screen, Super+A and Super+Shift+A walk through activities. The Plasma application launcher and Alt+F3 window operations menu shortcuts are disabled.
 - Dell monitor: Alt+F1 switches inputs. KDE uses its native brightness controls with Alt+F2 and Alt+F3 bindings. GNOME uses its existing Dell integration, including brightness step shortcuts and slider.
 - Accessibility and terminal shortcuts are configured in their respective stages.
 
@@ -45,11 +44,13 @@ Configure the desktop's native terminal: Ptyxis on GNOME and Konsole on KDE.
 
 ## 5. Applications
 
+On installed Fedora systems, include Flathub, RPM Fusion Free and Nonfree and multimedia codecs in the software checklist before apps. Enable dependencies before the packages that use them.
+
 Install the following where supported. Prefer a user-level installation when available.
 
 - Google Chrome
 - ChatGPT Desktop
-- Docker Desktop
+- Docker Desktop with Compose and Buildx, selected once in Applications
 - Cloudflare WARP
 - Antigravity
 - Postman
@@ -65,16 +66,15 @@ Bundled desktop accessories, LibreOffice, Calculator, Mahjongg, Obsidian and Her
 ## 6. Development tools
 
 - Git and GitHub CLI
-- Volta, Node.js, npm, pnpm
+- Volta manages Node.js, bundled npm, pnpm and dependent JavaScript CLIs. Verify the runtime before installing these CLIs.
 - Python 3
-- Docker Engine, Docker Compose and Buildx
 - Codex CLI
 - Claude Code (optional)
 - Wrangler and Cloudflare CLI
 - Neon CLI and WorkOS CLI
 - curl, wget, jq, ripgrep, bat, tmux
 
-Configure Fish PATH and offer Git identity configuration. Account sign-ins may be deferred and are skipped during initial setup.
+Configure Fish PATH and leave Git identity unchanged. Account sign-ins may be deferred and are skipped during initial setup.
 
 ## 7. Desktop integrations
 
@@ -86,24 +86,24 @@ Read Aloud is part of accessibility. Z0 Phone is part of phone setup.
 
 ## 8. Hardware and phone setup
 
-- Detect supported Dell monitors and offer the input switching integration. Use native KDE brightness support and the existing GNOME DDC/CI integration.
-- Install or locate ADB and scrcpy.
-- Provide an interactive phone setup for each Android device. Detect existing pairings, show the phone pairing instructions, and ask the user to confirm pairing on the device.
+- Check Dell monitors for working DDC/CI input controls and support for both HDMI and DisplayPort. Automatically use a single compatible monitor. With multiple matches, reuse the saved display or offer arrow keys and Enter, showing models and connectors. An explicit monitor-only run lets the user change the saved display. Remember the selected device locally. Never switch inputs during setup. Use native KDE brightness support and the existing GNOME DDC/CI integration.
+- Prepare ADB, current scrcpy, QR rendering, Python D-Bus bindings and clipboard integration before pairing. Keep QR and manual code entry separate and show progress while waiting.
+- Provide an interactive phone setup for each Android device. Detect authorized ADB devices first. Enter continues with connected phones and an explicit choice adds another. Show pairing instructions only when needed.
 - Display an Android Wireless debugging QR code, discover the transient pairing service, pair the device and verify the ADB connection. Provide the numeric pairing-code flow when QR pairing is unavailable.
-- Pair the phone with KDE Connect on KDE or GSConnect on GNOME. Enable the clipboard plugin and guide the user through enabling its phone-side counterpart. Verify clipboard synchronization in both directions with user confirmation where the phone requires manual clipboard sharing.
+- Pair the phone with KDE Connect on KDE or GSConnect on GNOME. Enable the clipboard plugin and guide the user through enabling its phone-side counterpart. Check desktop clipboard settings automatically and explain how to test sharing on the phone.
 - Configure Z0 Phone, application search, mirroring and automatic reconnect. Identify devices by their hardware identifiers, support repeated pairing for multiple phones and provide a way to choose which phone to mirror or use for application search.
 - Keep device-specific pairing keys, addresses, account credentials and settings in the user's local configuration directory.
 
 ## 9. Walkthrough and completion
 
-Detect live sessions automatically using runtime markers and kernel boot options. In a live session, apply accessibility settings automatically without a stage confirmation, reload KDE magnifier settings and activate the magnifier shortcuts in the current session, apply dark mode and stop. Defer Read Aloud installation, appearance, terminal, applications, development tools, integrations, monitor and phone setup until the OS is installed. Live mode always runs accessibility only, even when another category is requested with `--only`. If no live marker is detected, ask the user to select Live or Installed setup before changes. Installed mode retains the full interactive walkthrough below. `--live` remains available as an explicit override for previews and automation.
+Detect live sessions automatically using runtime markers and kernel boot options. In a live session, apply accessibility settings automatically without a stage confirmation, reload KDE magnifier settings and activate the magnifier shortcuts in the current session, apply dark mode and stop. Defer Read Aloud installation, appearance, terminal, applications, development tools, integrations, monitor and phone setup until the OS is installed. Live mode always runs accessibility and disables hot corners, even when another category is requested with `--only`. If no live marker is detected, start the installed walkthrough automatically. Enter accepts the displayed action. Declining or skipping requires an explicit choice. `--live` remains available as an explicit override for previews and automation.
 
-1. Detect the environment and offer the appropriate setup mode.
-2. Configure accessibility immediately.
-3. Walk through appearance, keyboard shortcuts and terminal settings.
-4. Walk through application and developer-tool selections.
-5. Set up desktop integrations and hardware, including interactive phone pairing and verification.
+1. Detect the environment automatically. Present one step at a time with no opening list. Reruns check and restore preferences through the same flow.
+2. Configure accessibility and disable pointer hot corners immediately. Reload the running KDE Overview and Window View effects.
+3. On installed Plasma Wayland, check and install Read Aloud with its dependencies, then automatically apply appearance, keyboard shortcuts and terminal settings. Verify shortcuts in the running session.
+4. Configure supported displays automatically. Offer optional phone pairing and verification.
+5. Present one grouped checklist for desktop applications and developer software last. Start the selected installs immediately in the same terminal. Keep package output visible, show per-item progress and report pending items for retry. Support arrow keys, Space and search, with a line-based alternative for screen readers.
 6. Report what was applied, skipped or is pending. Offer to perform deferred account sign-ins separately.
 7. Report any required sign-out or restart and how to resume afterward.
 
-The initial accessibility stage and live-session setup must work without root. System-level installations that need administrator access (for example, Docker Engine or Cloudflare WARP) may prompt for administrator permission using sudo in the installed-system walkthrough. The user enters the password directly when prompted. No administrator credentials are stored by the setup.
+The initial accessibility stage and live-session setup must work without root. System-level installations that need administrator access (for example, Docker Desktop or Cloudflare WARP) may prompt for administrator permission using sudo in the installed-system walkthrough. The user enters the password directly when prompted. No administrator credentials are stored by the setup.

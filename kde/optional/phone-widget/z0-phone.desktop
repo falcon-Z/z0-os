@@ -11,5 +11,5 @@ X-Plasma-DBusRunner-Path=/runner
 X-Plasma-Request-Actions-Once=true
 X-Plasma-Runner-Min-Letter-Count=2
 X-Plasma-Runner-Match-Regex=^(?i:phmirror$|(?:ph|phone)(?:$|[[:space:]]))
-X-Plasma-Runner-Syntaxes=ph,ph :q:,phmirror,ph mirror,ph refresh,ph auto
-X-Plasma-Runner-Syntax-Descriptions=Show phone apps,Open an Android app,Mirror the phone screen,Mirror the phone screen,Refresh the phone app list,Toggle phone auto-connect
+X-Plasma-Runner-Syntaxes=ph,ph :q:,phmirror,ph mirror,ph connect,ph refresh,ph auto
+X-Plasma-Runner-Syntax-Descriptions=Show phone apps,Open an Android app,Mirror the phone screen,Mirror the phone screen,Check phone connection,Refresh the phone app list,Toggle phone auto-connect

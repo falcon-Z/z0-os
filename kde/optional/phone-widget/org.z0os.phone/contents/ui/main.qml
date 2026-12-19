@@ -171,33 +171,31 @@ PlasmoidItem {
         Accessible.description: root.statusText
         onClicked: root.expanded = !root.expanded
 
-        contentItem: Item {
-            implicitWidth: Kirigami.Units.iconSizes.medium
-            implicitHeight: implicitWidth
+        Layout.minimumWidth: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+            ? phoneLabel.implicitWidth + Kirigami.Units.gridUnit * 2 : Kirigami.Units.gridUnit
 
+        contentItem: RowLayout {
+            spacing: Kirigami.Units.smallSpacing
+            Kirigami.Icon {
+                source: "phone-symbolic"
+                Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                Layout.preferredHeight: Layout.preferredWidth
+                color: Kirigami.Theme.textColor
+            }
+            PlasmaComponents.Label {
+                id: phoneLabel
+                visible: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+                text: i18n("Phone")
+                font.bold: true
+            }
             Rectangle {
-                id: outline
-                anchors.centerIn: parent
-                width: Math.round(height * 0.62)
-                height: Math.max(0, Math.min(22, parent.height - 2, parent.width))
-                radius: 3.5
-                color: "transparent"
+                visible: phoneLabel.visible
+                implicitWidth: 8
+                implicitHeight: 8
+                radius: 4
                 border.color: Kirigami.Theme.textColor
-                border.width: 1.5
-                opacity: root.connected || root.connecting ? 1 : 0.45
-                antialiasing: true
-
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 3.5
-                    width: Math.round(parent.width * 0.42)
-                    height: 1.5
-                    radius: height / 2
-                    color: root.connected ? Kirigami.Theme.positiveTextColor
-                        : root.connecting ? Kirigami.Theme.neutralTextColor : outline.border.color
-                    antialiasing: true
-                }
+                color: root.connected ? Kirigami.Theme.positiveTextColor
+                    : root.connecting ? Kirigami.Theme.neutralTextColor : "transparent"
             }
         }
     }

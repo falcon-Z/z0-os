@@ -30,6 +30,8 @@ if (!panel) {
 const widget = panel.widgets("org.z0os.phone")[0] || panel.addWidget("org.z0os.phone");
 if (!widget) throw new Error("Could not add the Phone widget");
 widget.index = 0;
+if (panel.location !== "bottom" || !panel.widgets("org.z0os.phone").length)
+    throw new Error("Phone is missing from the bottom panel");
 print(widget.type);
 """
 
@@ -187,12 +189,20 @@ def reload_session(roots, changes):
     if changes and any(key.startswith(f"plasma/plasmoids/{WIDGET}/") for _, key in changes):
         subprocess.run(["systemctl", "--user", "restart", "plasma-plasmashell.service"], check=True, timeout=15)
         subprocess.run(["gdbus", "wait", "--session", "--timeout", "15", "org.kde.plasmashell"], check=True, timeout=16)
+    # A previous failed panel refresh must not prevent KRunner from loading Phone.
+    key = ["--file", "krunnerrc", "--group", "Plugins", "--key", "z0-phoneEnabled"]
+    if output("kreadconfig6", *key).strip() != "true":
+        output("kwriteconfig6", "--notify", *key, "true")
+    subprocess.run(["systemctl", "--user", "try-restart", "plasma-krunner.service"], check=True, timeout=15)
+    runner = dbus.SessionBus().get_object(SERVICE, "/runner")
+    match = runner.get_dbus_method("Match", "org.kde.krunner1")
+    for query in ("ph", "phmirror"):
+        if not any(item[0] == "mirror" for item in match(query, timeout=10)):
+            raise ValueError(f"Phone search did not answer {query}.")
     result = output("gdbus", "call", "--session", "--dest", "org.kde.plasmashell", "--object-path", "/PlasmaShell",
                     "--method", "org.kde.PlasmaShell.evaluateScript", PANEL_SCRIPT)
     if result.strip() != f"('{WIDGET}',)":
         raise ValueError(f"Plasma could not place the Phone widget. {result.strip()}")
-    if changes:
-        subprocess.run(["systemctl", "--user", "try-restart", "plasma-krunner.service"], check=True, timeout=15)
     return True
 
 
@@ -220,9 +230,10 @@ def main():
         for (kind, name), content in changes.items():
             write_item(roots[kind] / name, content)
         live = reload_session(roots, changes)
-        print("Phone and KRunner installed. Use phmirror or ph <app>.")
         if not live:
-            print("In Plasma, add Phone from the widget picker.")
+            raise ValueError("Phone files saved. Run setup inside Plasma to activate the panel and KRunner.")
+        print("  Verified Phone on the bottom panel and search responses for ph and phmirror.")
+        print("  Type ph connect in KRunner to check or reconnect the saved phone.")
     except (OSError, SyntaxError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, f"setup: {error}\n")
 

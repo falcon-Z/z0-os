@@ -153,7 +153,7 @@ def apply_kwin(groups):
     })
 
 
-def install_plan(args):
+def install_plan(args, *, preserve_phone=False):
     plan = {}
     cfg = ROOTS["config"]
     bundled = PAYLOAD / "config"
@@ -215,7 +215,9 @@ def install_plan(args):
 
     applets = sections(read(cfg / APPLETS))
     shell = sections(read(cfg / "plasmashellrc"))
-    desktop_count = apply_panels(applets, shell, bundled, args.read_aloud, args.phone_widget, wallpaper)
+    keep_phone = preserve_phone and any(entries(body).get("plugin") == "org.z0os.phone"
+                                        for body in applets.values())
+    desktop_count = apply_panels(applets, shell, bundled, args.read_aloud, args.phone_widget or keep_phone, wallpaper)
     plan["config", APPLETS] = render(applets).encode()
     plan["config", "plasmashellrc"] = render(shell).encode()
     if not desktop_count:

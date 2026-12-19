@@ -32,5 +32,6 @@ An existing scrcpy navigation build can use the [compact navigation patch](compa
 | --- | --- |
 | `phmirror` | Mirror the full phone screen |
 | `ph` or `ph <app>` | Browse or search apps |
+| `ph connect` | Check the saved phone connection and attempt to reconnect |
 | `ph refresh` | Update the installed app list |
 | `ph auto` | Toggle background reconnection |
