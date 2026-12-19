@@ -173,7 +173,7 @@ PlasmoidItem {
 
         Layout.minimumWidth: Kirigami.Units.iconSizes.medium
         contentItem: PhoneIcon {
-            connected: root.connected
+            connection: root.connection
             checking: root.connecting || root.connection === ""
             foreground: Kirigami.Theme.textColor
             positive: Kirigami.Theme.positiveTextColor

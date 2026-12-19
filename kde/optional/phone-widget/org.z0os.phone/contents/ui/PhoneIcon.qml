@@ -3,7 +3,7 @@ import QtQuick
 Item {
     id: icon
 
-    required property bool connected
+    required property string connection
     required property bool checking
     required property color foreground
     required property color positive
@@ -37,9 +37,9 @@ Item {
         // Center the mark within the display above the home indicator.
         Canvas {
             anchors.fill: parent
-            readonly property int mode: icon.checking ? 0 : icon.connected ? 1 : 2
+            readonly property string mode: icon.checking ? "checking" : icon.connection
             readonly property color ink: icon.checking ? icon.neutral
-                : icon.connected ? icon.positive : icon.foreground
+                : (mode === "wifi" || mode === "usb") ? icon.positive : icon.foreground
             onInkChanged: requestPaint()
             onModeChanged: requestPaint()
             onPaint: {
@@ -56,17 +56,46 @@ Item {
                 ctx.lineCap = "round";
                 ctx.lineJoin = "round";
                 ctx.beginPath();
-                if (mode === 0) {
+                if (mode === "checking") {
                     for (const offset of [-3.3, 0, 3.3]) {
                         ctx.moveTo(offset + 1.1, 0);
                         ctx.arc(offset, 0, 1.1, 0, 2 * Math.PI);
                     }
                     ctx.fill();
-                } else if (mode === 1) {
-                    ctx.moveTo(-3.6, 0);
-                    ctx.lineTo(-1.2, 2.5);
-                    ctx.lineTo(3.6, -2.5);
+                } else if (mode === "wifi") {
+                    ctx.lineWidth = 1.5;
+                    for (const radius of [6.4, 3.65]) {
+                        ctx.beginPath();
+                        ctx.arc(0, 3, radius, -2.3, -0.84);
+                        ctx.stroke();
+                    }
+                    ctx.beginPath();
+                    ctx.arc(0, 2.8, 1.1, 0, 2 * Math.PI);
+                    ctx.fill();
+                } else if (mode === "usb") {
+                    ctx.lineWidth = 1.25;
+                    ctx.moveTo(0, 4);
+                    ctx.lineTo(0, -3);
+                    ctx.moveTo(0, 2);
+                    ctx.lineTo(-3.4, 0);
+                    ctx.lineTo(-3.4, -1.4);
+                    ctx.moveTo(0, 0.5);
+                    ctx.lineTo(3.4, -1.4);
+                    ctx.lineTo(3.4, -2.5);
                     ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(0, -5.5);
+                    ctx.lineTo(1.8, -2.5);
+                    ctx.lineTo(-1.8, -2.5);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillRect(2.3, -3.7, 2.2, 2.2);
+                    ctx.beginPath();
+                    ctx.arc(-3.4, -1.5, 1.15, 0, 2 * Math.PI);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(0, 4, 1.45, 0, 2 * Math.PI);
+                    ctx.fill();
                 } else {
                     ctx.moveTo(-2.6, -2.6);
                     ctx.lineTo(2.6, 2.6);

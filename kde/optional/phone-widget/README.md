@@ -1,6 +1,6 @@
 # Z0 Phone
 
-A Plasma panel widget and KRunner launcher for an Android phone. The bottom-left phone icon shows a check when connected, three dots while connecting and a cross when disconnected. Hover for the connection type. Open it to mirror the phone or search for an app to open in its own window.
+A Plasma panel widget and KRunner launcher for an Android phone. The bottom-left phone icon shows Wi-Fi waves or a USB symbol for the active connection, three dots while connecting and a cross when disconnected. Hover for the connection type. Open it to mirror the phone or search for an app to open in its own window.
 
 ## Install
 
