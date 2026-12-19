@@ -1120,6 +1120,45 @@ class Setup:
         finally:
             termios.tcsetattr(fd, termios.TCSADRAIN, original)
 
+    def kde_monitor_shortcut(self):
+        component = 'dell-monitor-input-toggle.desktop'
+        label = 'Switch Dell Monitor Input'
+        action = repr([component, '_launch', label, label])
+        key = ([0x08000000 | 0x01000030, 0, 0, 0],)  # Qt Alt + F1
+        destination = ('org.kde.kglobalaccel', '/kglobalaccel')
+
+        def owners():
+            result = self.kde_session_call(*destination, 'org.kde.KGlobalAccel.globalShortcutsByKey',
+                                           repr(key), '(0,)')
+            if result == '(@a(ssssssaiai) [],)':
+                return set()
+            # gdbus annotates empty arrays, e.g. a launcher with no default keys.
+            try:
+                entries = ast.literal_eval(result.replace('@ai []', '[]'))[0]
+                return {(entry[2], entry[0]) for entry in entries}
+            except (SyntaxError, ValueError, TypeError, IndexError) as error:
+                raise ValueError('Could not verify the active Alt+F1 binding.') from error
+
+        target = {(component, '_launch')}
+        active = owners()
+        if active == target:
+            return
+        if active == {('plasmashell', 'activate application launcher')}:
+            self.kde_shortcut('plasmashell', 'activate application launcher', 'Application launcher', ())
+        elif active:
+            raise ValueError(f'Alt+F1 is already assigned to {sorted(active)[0][0]}. Check System Settings → Shortcuts.')
+
+        # A new desktop entry must be discovered and registered before KDE can
+        # activate it. Writing kglobalshortcutsrc alone only affects a future login.
+        self.backup_file(CONFIG / 'kglobalshortcutsrc')
+        self.run('kbuildsycoca6', '--noincremental', timeout=45)
+        self.kde_session_call(*destination, 'org.kde.KGlobalAccel.doRegister', action)
+        # SetPresent | NoAutoloading makes the requested key active immediately.
+        self.kde_session_call(*destination, 'org.kde.KGlobalAccel.setShortcutKeys', action, repr([key]), '6')
+        if owners() != target:
+            raise ValueError('KDE did not activate Alt+F1 for the Dell monitor.')
+        self.restored += 1
+
     def dell(self):
         if self.args.dry_run:
             print('  Check HDMI and DisplayPort switching. Choose a screen only if several qualify.')
@@ -1164,7 +1203,8 @@ class Setup:
             self.write(helper, (ROOT / 'kde/optional/dell-monitor-input-toggle').read_text().replace('@MONITOR_SERIAL@', serial))
             entry = (ROOT / 'kde/optional/dell-monitor-input-toggle.desktop').read_text().replace('"@MONITOR_HELPER@"', 'bash ' + shlex.quote(str(helper)))
             self.write(DATA / 'applications/dell-monitor-input-toggle.desktop', entry)
-            self.kwrite('kglobalshortcutsrc', 'services][dell-monitor-input-toggle.desktop', '_launch', 'Alt+F1')
+            self.capture('bash', helper, '--dry-run')
+            self.kde_monitor_shortcut()
         print('  Alt+F1 switches between HDMI and DisplayPort.')
 
     def install_adb(self):

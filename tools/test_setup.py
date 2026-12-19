@@ -105,6 +105,34 @@ class Walkthrough(unittest.TestCase):
             self.setup.verify_reader.assert_called_once()
             self.setup.run.assert_not_called()
 
+    def test_monitor_registers_missing_live_binding_and_rechecks(self):
+        empty = '(@a(ssssssaiai) [],)'
+        registered = ("([('_launch', 'Switch Dell Monitor Input', 'dell-monitor-input-toggle.desktop', "
+                      "'Switch Dell Monitor Input', 'default', 'Default Context', [150994992], @ai [])],)")
+        self.setup.run = Mock()
+        self.setup.kde_session_call = Mock(side_effect=[empty, '()', '()', registered, registered])
+        self.setup.kde_monitor_shortcut()
+        self.setup.kde_monitor_shortcut()
+        self.setup.run.assert_called_once()
+        calls = self.setup.kde_session_call.call_args_list
+        self.assertTrue(calls[1].args[2].endswith('.doRegister'))
+        self.assertTrue(calls[2].args[2].endswith('.setShortcutKeys'))
+        self.assertEqual(calls[2].args[-2:], ('[([150994992, 0, 0, 0],)]', '6'))
+        self.assertEqual(self.setup.restored, 1)
+
+    def test_monitor_reports_unregistered_shortcut(self):
+        self.setup.run = Mock()
+        self.setup.kde_session_call = Mock(return_value='(@a(ssssssaiai) [],)')
+        with self.assertRaisesRegex(ValueError, 'did not activate'):
+            self.setup.kde_monitor_shortcut()
+
+    def test_monitor_keeps_unrelated_binding(self):
+        self.setup.run = Mock()
+        self.setup.kde_session_call = Mock(return_value="([('action', 'name', 'other', 'Other', 'default', '', [150994992], @ai [])],)")
+        with self.assertRaisesRegex(ValueError, 'already assigned'):
+            self.setup.kde_monitor_shortcut()
+        self.setup.run.assert_not_called()
+
     def test_dell_detection(self):
         detect = """Display 1
    Mfg id: DEL - Dell Inc.
