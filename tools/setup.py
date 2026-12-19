@@ -26,12 +26,55 @@ class Setup:
     def __init__(self, args):
         self.args = args
         self.desktop = args.desktop or self.detect_desktop()
-        self.live = args.live or any(Path(path).exists() for path in ('/run/initramfs/live', '/run/live/medium', '/run/archiso/bootmnt')) or 'rd.live.image' in Path('/proc/cmdline').read_text()
+        self.live = self.choose_live_mode()
         self.manager = next((name for name in ('dnf', 'apt-get', 'pacman', 'zypper') if shutil.which(name)), None)
         self.failed = []
         self.done = []
         self.backup = None
         os.environ['PATH'] = os.pathsep.join([str(HOME / '.local/bin'), str(HOME / '.volta/bin'), str(HOME / 'Android/Sdk/platform-tools'), os.environ.get('PATH', '')])
+
+    @staticmethod
+    def detect_live():
+        # Runtime mount points used by dracut, Debian live-boot, Casper and Archiso.
+        markers = (
+            '/run/initramfs/live', '/run/initramfs/livedev',
+            '/run/live/medium', '/lib/live/mount/medium',
+            '/run/casper', '/cdrom/casper/filesystem.squashfs',
+            '/run/archiso/bootmnt', '/run/miso/bootmnt',
+        )
+        for marker in markers:
+            if Path(marker).exists():
+                return marker
+        try:
+            options = Path('/proc/cmdline').read_text().split()
+        except OSError:
+            return None
+        for option in options:
+            if (option in ('rd.live.image', 'rd.live.image=1', 'boot=live', 'boot=casper')
+                    or option.startswith(('root=live:', 'archisobasedir=', 'archisodevice=', 'misobasedir='))):
+                return option
+        return None
+
+    def choose_live_mode(self):
+        if self.args.live:
+            return True
+        detected = self.detect_live()
+        if detected:
+            print(f'Live environment detected ({detected}).')
+            return True
+        if self.args.dry_run or self.args.yes:
+            print('No live-session marker detected; using installed-system defaults.')
+            return False
+        print('Choose the setup environment:')
+        print('  1. Live Linux session — rootless, temporary setup')
+        print('  2. Installed Linux system — full workstation setup')
+        while True:
+            answer = input('Setup mode [2]: ').strip().lower()
+            if answer in ('1', 'live'):
+                return True
+            if answer in ('', '2', 'installed'):
+                return False
+            print('Enter 1 for Live or 2 for Installed.')
 
     @staticmethod
     def detect_desktop():

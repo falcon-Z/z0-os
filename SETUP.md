@@ -96,7 +96,7 @@ Read Aloud is part of accessibility. Z0 Phone is part of phone setup.
 
 ## 9. Walkthrough and completion
 
-`--live` selects the entire live-session walkthrough. Accessibility runs first, followed by the desktop appearance, keyboard shortcuts, terminal, desktop integrations and guided phone setup. Offer Dell monitor configuration when DDC/CI tooling is available. Offer custom themes and user-space application or developer-tool downloads as optional selections. Defer system packages and preserve a usable terminal shell when Fish is unavailable. No category selection is needed for the live profile.
+Detect live sessions automatically using runtime markers and kernel boot options. If no live marker is detected, ask the user to select Live or Installed setup before changes. The live-session walkthrough starts with accessibility, followed by the desktop appearance, keyboard shortcuts, terminal, desktop integrations and guided phone setup. Offer Dell monitor configuration when DDC/CI tooling is available. Offer custom themes and user-space application or developer-tool downloads as optional selections. Defer system packages and preserve a usable terminal shell when Fish is unavailable. `--live` remains available as an explicit override for previews and automation.
 
 1. Detect the environment and offer the appropriate setup mode.
 2. Configure accessibility immediately.
