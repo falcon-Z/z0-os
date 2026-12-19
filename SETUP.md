@@ -13,7 +13,7 @@ Apply this stage first, including in a live environment, without administrator p
 - Super + Numpad Plus increases magnification; Super + Numpad Minus decreases it.
 - Super + Numpad Multiply toggles magnification on GNOME and returns to actual size on KDE, which provides separate zoom-in and reset actions.
 - Configure GNOME mouse tracking to Push, caret tracking to None, and keyboard focus tracking to None. Preserve the current GNOME magnification factor.
-- Configure KDE's existing Push mouse tracking and 1.5× zoom increment.
+- Configure KDE's existing Push mouse tracking and 1.5× zoom increment first, then reload KWin to apply them to the current session before configuring keyboard shortcuts. Report a reload failure separately. Any sign-out notice concerns loading new global shortcuts.
 - Install and start Read Aloud in user space when supported. Restore the Alba voice, 1.2× speed and its existing shortcuts. Report unavailable dependencies and any required session restart.
 
 ## 2. Desktop appearance

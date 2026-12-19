@@ -174,11 +174,13 @@ class Setup:
             command.extend(['--group', component])
         self.run(*command, '--key', key, value)
 
-    def kde_reload(self):
+    def kde_reload(self, check=False):
         if shutil.which('qdbus6') or self.args.dry_run:
-            self.run('qdbus6', 'org.kde.KWin', '/KWin', 'reconfigure', check=False)
+            self.run('qdbus6', 'org.kde.KWin', '/KWin', 'reconfigure', check=check)
         elif shutil.which('gdbus'):
-            self.run('gdbus', 'call', '--session', '--dest', 'org.kde.KWin', '--object-path', '/KWin', '--method', 'org.kde.KWin.reconfigure', check=False)
+            self.run('gdbus', 'call', '--session', '--dest', 'org.kde.KWin', '--object-path', '/KWin', '--method', 'org.kde.KWin.reconfigure', check=check)
+        elif check:
+            raise ValueError('Cannot apply KWin settings to this session: qdbus6 or gdbus is required.')
 
     def packages(self, *names):
         if not names:
@@ -200,18 +202,28 @@ class Setup:
             for key, value in {'magnifier': 'Multiply', 'magnifier-zoom-in': 'Add', 'magnifier-zoom-out': 'Subtract'}.items():
                 self.gset(keys, key, f"['<Super>KP_{value}']")
         elif self.desktop == 'kde':
-            self.run('plasma-apply-colorscheme', 'BreezeDark')
-            self.kwrite('kwinrc', 'Effect-zoom', 'MouseTracking', '2')
-            self.kwrite('kwinrc', 'Effect-zoom', 'ZoomFactor', '1.5')
-            self.kwrite('kwinrc', 'Plugins', 'zoomEnabled', 'true')
-            for key, value in {'view_zoom_in': 'Meta+=\\tMeta+Num++,Meta++\\tMeta+=,Zoom In', 'view_zoom_out': 'Meta+Num+-,Meta+-,Zoom Out', 'view_actual_size': 'Meta+0\\tMeta+Num+*,Meta+0,Zoom to Actual Size'}.items():
-                self.kwrite('kglobalshortcutsrc', 'kwin', key, value)
-            self.kde_reload()
-            print('  KDE may require signing out to load new global shortcuts.')
+            self.step('Magnifier settings', self.kde_magnifier)
+            self.step('Dark mode', lambda: self.run('plasma-apply-colorscheme', 'BreezeDark'))
+            self.step('Magnifier shortcuts', self.kde_magnifier_shortcuts)
         else:
             print('  No magnifier adapter for this desktop yet.')
         if self.desktop in ('gnome', 'kde'):
             self.step('Read Aloud', self.read_aloud)
+
+    def kde_magnifier(self):
+        print('  Configure magnifier: Push tracking and 1.5x zoom increment.')
+        self.kwrite('kwinrc', 'Effect-zoom', 'MouseTracking', '2')
+        self.kwrite('kwinrc', 'Effect-zoom', 'ZoomFactor', '1.5')
+        self.kwrite('kwinrc', 'Plugins', 'zoomEnabled', 'true')
+        self.kde_reload(check=True)
+        action = 'would be applied to' if self.args.dry_run else 'applied to'
+        print(f'  Magnifier settings {action} the current KWin session.')
+
+    def kde_magnifier_shortcuts(self):
+        print('  Configure magnifier keyboard shortcuts.')
+        for key, value in {'view_zoom_in': 'Meta+=\\tMeta+Num++,Meta++\\tMeta+=,Zoom In', 'view_zoom_out': 'Meta+Num+-,Meta+-,Zoom Out', 'view_actual_size': 'Meta+0\\tMeta+Num+*,Meta+0,Zoom to Actual Size'}.items():
+            self.kwrite('kglobalshortcutsrc', 'kwin', key, value)
+        print('  New global shortcuts may require signing out to load; this notice concerns shortcuts only.')
 
     def read_aloud(self):
         with tempfile.TemporaryDirectory() as tmp:
