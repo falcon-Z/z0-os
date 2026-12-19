@@ -53,6 +53,8 @@ class Setup:
 
     def run(self, *command, check=True, **kwargs):
         command = [str(arg) for arg in command]
+        if self.live and Path(command[0]).name == 'sudo':
+            raise ValueError('Administrator commands are deferred in live-session mode')
         print('  $', shlex.join(command), flush=True)
         if self.args.dry_run:
             return None
@@ -263,7 +265,11 @@ class Setup:
 
     def terminal(self):
         if not shutil.which('fish'):
-            self.step('Fish', lambda: self.packages('fish'))
+            if self.live:
+                print('  Fish is unavailable in this live image; keeping the terminal startup shell.')
+            else:
+                self.step('Fish', lambda: self.packages('fish'))
+        fish = shutil.which('fish')
         self.fonts()
         self.copy(KDE / 'config/fish/functions/fish_prompt.fish', CONFIG / 'fish/functions/fish_prompt.fish')
         self.write(CONFIG / 'fish/conf.d/z0-os.fish', 'set -gx VOLTA_HOME "$HOME/.volta"\nfish_add_path "$VOLTA_HOME/bin" "$HOME/.local/bin" "$HOME/Android/Sdk/platform-tools"\n')
@@ -281,12 +287,15 @@ class Setup:
                 self.gset('org.gnome.Ptyxis', 'profile-uuids', repr([profile]))
                 self.gset('org.gnome.Ptyxis', 'default-profile-uuid', repr(profile))
             schema = f'org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/{profile}/'
-            self.gset(schema, 'custom-command', repr(shutil.which('fish') or '/usr/bin/fish'))
-            self.gset(schema, 'use-custom-command', 'true')
+            if fish:
+                self.gset(schema, 'custom-command', repr(fish))
+                self.gset(schema, 'use-custom-command', 'true')
             self.gset(schema, 'palette', "'xterm'")
             self.gset(schema, 'opacity', '1.0')
         elif self.desktop == 'kde':
             profile = (KDE / 'data/konsole/Default.profile').read_text().replace('Noto Sans Mono,22', 'Fira Code,22')
+            if not fish:
+                profile = re.sub(r'^Command=.*\n', '', profile, flags=re.MULTILINE)
             self.write(DATA / 'konsole/Z0.profile', profile.replace('Name=Default', 'Name=Z0'))
             self.copy(KDE / 'data/konsole/WhiteOnBlack.colorscheme', DATA / 'konsole/WhiteOnBlack.colorscheme')
             self.kwrite('konsolerc', 'Desktop Entry', 'DefaultProfile', 'Z0.profile')
@@ -469,24 +478,32 @@ class Setup:
             chrome = 'https://dl.google.com/linux/direct/google-chrome-stable_current_x86_64.rpm'
         else:
             chrome = 'https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb'
-        choice('Google Chrome', lambda: self.vendor_package(chrome) if not shutil.which('google-chrome') else None)
-        choice('ChatGPT Desktop', self.chatgpt)
-        choice('Docker Desktop', self.docker_desktop)
-        choice('Cloudflare WARP', self.warp)
+        if not self.live:
+            choice('Google Chrome', lambda: self.vendor_package(chrome) if not shutil.which('google-chrome') else None)
+            choice('ChatGPT Desktop', self.chatgpt)
+            choice('Docker Desktop', self.docker_desktop)
+            choice('Cloudflare WARP', self.warp)
+        else:
+            print('  Native application packages are deferred until the system is installed.')
         choice('Antigravity', self.antigravity)
         for name, app in [('Postman', 'com.getpostman.Postman'), ('Bitwarden', 'com.bitwarden.desktop'), ('Todoist', 'com.todoist.Todoist'), ('Kooha', 'io.github.seadve.Kooha'), ('Notion', 'https://app.linux-packages.notion.com/notion.flatpakref')]:
             choice(name, lambda app=app: self.flatpak(app))
-        choice('Visual Studio Code', self.vscode)
+        if not self.live:
+            choice('Visual Studio Code', self.vscode)
         if self.desktop == 'gnome':
             choice('Extension Manager', lambda: self.flatpak('com.mattjakeman.ExtensionManager'))
-            choice('GNOME Tweaks', lambda: self.packages('gnome-tweaks'))
+            if not self.live:
+                choice('GNOME Tweaks', lambda: self.packages('gnome-tweaks'))
 
     def development(self):
-        for name, aliases in [('git', {}), ('gh', {}), ('curl', {}), ('wget', {}), ('jq', {}), ('rg', {'default': 'ripgrep'}), ('bat', {}), ('tmux', {})]:
-            if not shutil.which(name) or self.args.dry_run:
-                self.step(name, lambda name=name, aliases=aliases: self.packages(aliases.get(self.manager, aliases.get('default', name))))
-        if self.ask('Install Docker Engine and Compose?'):
-            self.step('Docker Engine', self.docker_engine)
+        if self.live:
+            print('  System development packages and Docker are deferred until the system is installed.')
+        else:
+            for name, aliases in [('git', {}), ('gh', {}), ('curl', {}), ('wget', {}), ('jq', {}), ('rg', {'default': 'ripgrep'}), ('bat', {}), ('tmux', {})]:
+                if not shutil.which(name) or self.args.dry_run:
+                    self.step(name, lambda name=name, aliases=aliases: self.packages(aliases.get(self.manager, aliases.get('default', name))))
+            if self.ask('Install Docker Engine and Compose?'):
+                self.step('Docker Engine', self.docker_engine)
         if self.ask('Install Volta, Node.js and pnpm?'):
             if not shutil.which('volta') or self.args.dry_run:
                 self.step('Volta', lambda: self.vendor_script('https://get.volta.sh', '--skip-setup'))
@@ -576,7 +593,7 @@ class Setup:
                 self.step('KDE Connect', lambda: self.packages('kdeconnect'))
 
     def dell(self):
-        if not shutil.which('ddcutil') or self.args.dry_run:
+        if not shutil.which('ddcutil'):
             self.packages('ddcutil')
         if self.args.dry_run:
             print('  Detect a supported Dell monitor and select its serial.')
@@ -669,9 +686,23 @@ class Setup:
     def wireless_pair(self):
         service = 'studio-' + secrets.token_hex(8)
         password = secrets.token_hex(12)
-        print('On your phone: Settings → Developer options → Wireless debugging → Pair device with QR code.')
+        payload = f'WIFI:T:ADB;S:{service};P:{password};;'
+        qr_shown = False
         if shutil.which('qrencode'):
-            subprocess.run(['qrencode', '-t', 'ANSIUTF8', f'WIFI:T:ADB;S:{service};P:{password};;'], check=True)
+            subprocess.run(['qrencode', '-t', 'ANSIUTF8', payload], check=True)
+            qr_shown = True
+        elif self.live:
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    self.run(sys.executable, '-m', 'venv', tmp)
+                    python = Path(tmp) / 'bin/python'
+                    self.run(python, '-m', 'pip', 'install', '-q', 'qrcode')
+                    subprocess.run([python, '-c', 'import qrcode, sys; qr = qrcode.QRCode(); qr.add_data(sys.stdin.read()); qr.print_ascii(tty=True)'], input=payload, text=True, check=True)
+                    qr_shown = True
+            except (OSError, subprocess.SubprocessError):
+                print('  QR rendering is unavailable; using the numeric pairing code.')
+        if qr_shown:
+            print('On your phone: Settings → Developer options → Wireless debugging → Pair device with QR code.')
             print('Scan the QR code. Waiting up to 90 seconds for the pairing service.')
             deadline = time.monotonic() + 90
             while time.monotonic() < deadline:
@@ -787,7 +818,7 @@ class Setup:
         if self.desktop == 'gnome':
             self.step('GSConnect', lambda: self.extension('gsconnect@andyholmes.github.io'))
         elif self.desktop == 'kde' and not shutil.which('kdeconnect-cli'):
-            self.packages('kdeconnect')
+            self.step('KDE Connect', lambda: self.packages('kdeconnect'))
         devices = self.adb_devices()
         if not devices or self.ask('Pair another Android phone?', False):
             while True:
@@ -810,7 +841,10 @@ class Setup:
             raise ValueError('No authorized ADB devices found')
         for serial, (model, _) in devices.items():
             print(f'  {model} ({serial})')
-            self.step(f'{model} clipboard', lambda model=model: self.clipboard_pair(model))
+            if self.desktop == 'kde' and not shutil.which('kdeconnect-cli'):
+                print('  KDE Connect is unavailable; continuing with ADB and mirroring.')
+            else:
+                self.step(f'{model} clipboard', lambda model=model: self.clipboard_pair(model))
         choices = list(devices)
         primary = choices[0]
         if len(choices) > 1:
@@ -837,14 +871,22 @@ class Setup:
 
     def execute(self):
         print(f'Z0 OS — {self.desktop.upper()} — {"live session" if self.live else "installed system"}')
-        print('Preview only' if self.args.dry_run else 'Setup runs as your desktop user; system packages may request sudo.')
+        if self.args.dry_run:
+            print('Preview only')
+        elif self.live:
+            print('Live setup runs entirely as your desktop user.')
+        else:
+            print('Setup runs as your desktop user; system packages may request sudo.')
         stages = [('accessibility', 'Accessibility', self.accessibility), ('appearance', 'Desktop appearance', self.appearance), ('shortcuts', 'Keyboard shortcuts', self.shortcuts), ('terminal', 'Terminal and Fish', self.terminal), ('applications', 'Everyday applications', self.applications), ('development', 'Development tools', self.development), ('integrations', 'Desktop integrations', self.integrations), ('monitor', 'Dell monitor', self.dell), ('phone', 'Phone pairing and mirroring', self.phone)]
         for key, name, action in stages:
             if self.args.only and key not in self.args.only:
                 continue
             default = key != 'monitor' or bool(self.args.only)
-            if self.live and key in ('applications', 'development'):
-                default = False
+            if self.live:
+                if key in ('applications', 'development'):
+                    default = bool(self.args.only)
+                elif key == 'monitor':
+                    default = bool(self.args.only) or bool(shutil.which('ddcutil'))
             self.stage(name, action, default)
         print('\nSetup summary')
         for name in self.done:
@@ -861,7 +903,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dry-run', action='store_true', help='preview without applying changes')
     parser.add_argument('--yes', action='store_true', help='accept default selections; interactive device pairing is deferred')
-    parser.add_argument('--live', action='store_true', help='force live-session mode without sudo')
+    parser.add_argument('--live', action='store_true', help='complete live-session walkthrough without sudo')
     parser.add_argument('--desktop', choices=('gnome', 'kde', 'other'), help='override desktop detection')
     parser.add_argument('--only', action='append', choices=('accessibility', 'appearance', 'shortcuts', 'terminal', 'applications', 'development', 'integrations', 'monitor', 'phone'), help='run only the selected category (repeatable)')
     args = parser.parse_args()

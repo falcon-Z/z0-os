@@ -8,11 +8,19 @@ curl -fsSL https://setup.z0.quest/install.sh | bash
 
 From a checkout, use `./setup.sh`.
 
+For a live Linux environment, run the complete rootless live-session walkthrough:
+
+```sh
+curl -fsSL https://setup.z0.quest/install.sh | bash -s -- --live
+```
+
+The live profile covers accessibility, desktop preferences, native terminal configuration, compatible desktop integrations and guided phone setup. Custom themes and user-space application/development downloads are optional. It offers Dell monitor setup when the required tool is available. System package installation is deferred.
+
 Preview the walkthrough without changing your settings:
 
 ```sh
 ./setup.sh --dry-run
-./setup.sh --live --only accessibility
+./setup.sh --live --dry-run
 ./setup.sh --only phone
 ```
 
