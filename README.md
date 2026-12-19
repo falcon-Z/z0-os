@@ -8,7 +8,7 @@ curl -fsSL https://setup.z0.quest/install.sh | bash
 
 From a checkout, use `./setup.sh`.
 
-The command automatically detects live Linux sessions. If no live-session marker is found, it asks you to choose Live or Installed setup. The live profile covers accessibility, desktop preferences, native terminal configuration, compatible desktop integrations and guided phone setup. Custom themes and user-space application/development downloads are optional. It offers Dell monitor setup when the required tool is available. System package installation is deferred.
+The command automatically detects live Linux sessions and immediately applies accessibility settings, then stops. On KDE, it configures Push tracking and the 1.5× zoom increment, reloads KWin, and applies dark mode. New KDE shortcuts, Read Aloud installation and all other setup are deferred until the OS is installed. If no live-session marker is found, it asks you to choose Live or Installed setup.
 
 Preview the walkthrough without changing your settings:
 

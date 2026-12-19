@@ -14,7 +14,7 @@ Apply this stage first, including in a live environment, without administrator p
 - Super + Numpad Multiply toggles magnification on GNOME and returns to actual size on KDE, which provides separate zoom-in and reset actions.
 - Configure GNOME mouse tracking to Push, caret tracking to None, and keyboard focus tracking to None. Preserve the current GNOME magnification factor.
 - Configure KDE's existing Push mouse tracking and 1.5× zoom increment first, then reload KWin to apply them to the current session before configuring keyboard shortcuts. Report a reload failure separately. Any sign-out notice concerns loading new global shortcuts.
-- Install and start Read Aloud in user space when supported. Restore the Alba voice, 1.2× speed and its existing shortcuts. Report unavailable dependencies and any required session restart.
+- On installed systems, install and start Read Aloud in user space when supported. Restore the Alba voice, 1.2× speed and its existing shortcuts. Report unavailable dependencies and any required session restart.
 
 ## 2. Desktop appearance
 
@@ -96,7 +96,7 @@ Read Aloud is part of accessibility. Z0 Phone is part of phone setup.
 
 ## 9. Walkthrough and completion
 
-Detect live sessions automatically using runtime markers and kernel boot options. If no live marker is detected, ask the user to select Live or Installed setup before changes. The live-session walkthrough starts with accessibility, followed by the desktop appearance, keyboard shortcuts, terminal, desktop integrations and guided phone setup. Offer Dell monitor configuration when DDC/CI tooling is available. Offer custom themes and user-space application or developer-tool downloads as optional selections. Defer system packages and preserve a usable terminal shell when Fish is unavailable. `--live` remains available as an explicit override for previews and automation.
+Detect live sessions automatically using runtime markers and kernel boot options. In a live session, apply accessibility settings automatically without a stage confirmation, reload KDE magnifier settings into the current session, apply dark mode and stop. Defer new KDE shortcuts that may need sign-out, Read Aloud installation, appearance, terminal, applications, development tools, integrations, monitor and phone setup until the OS is installed. Live mode always runs accessibility only, even when another category is requested with `--only`. If no live marker is detected, ask the user to select Live or Installed setup before changes. Installed mode retains the full interactive walkthrough below. `--live` remains available as an explicit override for previews and automation.
 
 1. Detect the environment and offer the appropriate setup mode.
 2. Configure accessibility immediately.

@@ -106,9 +106,9 @@ class Setup:
     def capture(self, *command):
         return subprocess.run([str(item) for item in command], check=True, text=True, capture_output=True, timeout=15).stdout.strip()
 
-    def stage(self, name, action, default=True):
+    def stage(self, name, action, default=True, automatic=False):
         print(f'\n=== {name} ===')
-        if not self.ask('Apply this stage?', default):
+        if not automatic and not self.ask('Apply this stage?', default):
             print('Skipped.')
             return
         try:
@@ -204,10 +204,11 @@ class Setup:
         elif self.desktop == 'kde':
             self.step('Magnifier settings', self.kde_magnifier)
             self.step('Dark mode', lambda: self.run('plasma-apply-colorscheme', 'BreezeDark'))
-            self.step('Magnifier shortcuts', self.kde_magnifier_shortcuts)
+            if not self.live:
+                self.step('Magnifier shortcuts', self.kde_magnifier_shortcuts)
         else:
             print('  No magnifier adapter for this desktop yet.')
-        if self.desktop in ('gnome', 'kde'):
+        if self.desktop in ('gnome', 'kde') and not self.live:
             self.step('Read Aloud', self.read_aloud)
 
     def kde_magnifier(self):
@@ -929,20 +930,18 @@ class Setup:
         if self.args.dry_run:
             print('Preview only')
         elif self.live:
-            print('Live setup runs entirely as your desktop user.')
+            print('Live session: automatically applying accessibility settings only.')
         else:
             print('Setup runs as your desktop user; system packages may request sudo.')
         stages = [('accessibility', 'Accessibility', self.accessibility), ('appearance', 'Desktop appearance', self.appearance), ('shortcuts', 'Keyboard shortcuts', self.shortcuts), ('terminal', 'Terminal and Fish', self.terminal), ('applications', 'Everyday applications', self.applications), ('development', 'Development tools', self.development), ('integrations', 'Desktop integrations', self.integrations), ('monitor', 'Dell monitor', self.dell), ('phone', 'Phone pairing and mirroring', self.phone)]
+        if self.live:
+            stages = stages[:1]
+            print('All remaining setup, including new KDE shortcuts and Read Aloud installation, is deferred until the OS is installed.')
         for key, name, action in stages:
-            if self.args.only and key not in self.args.only:
+            if not self.live and self.args.only and key not in self.args.only:
                 continue
             default = key != 'monitor' or bool(self.args.only)
-            if self.live:
-                if key in ('applications', 'development'):
-                    default = bool(self.args.only)
-                elif key == 'monitor':
-                    default = bool(self.args.only) or bool(shutil.which('ddcutil'))
-            self.stage(name, action, default)
+            self.stage(name, action, default, automatic=self.live)
         print('\nSetup summary')
         for name in self.done:
             print(f'  {"Previewed" if self.args.dry_run else "Visited"}: {name}')
@@ -950,7 +949,10 @@ class Setup:
             print(f'  Pending: {name}: {error}')
         if self.backup:
             print(f'  Settings backup: {self.backup}')
-        print('Account sign-ins are deferred. Some integrations and shortcuts may require signing out and back in.')
+        if self.live:
+            print('Live accessibility setup finished. Rerun after installing the OS for the full walkthrough.')
+        else:
+            print('Account sign-ins are deferred. Some integrations and shortcuts may require signing out and back in.')
         return 1 if self.failed else 0
 
 
@@ -958,7 +960,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dry-run', action='store_true', help='preview without applying changes')
     parser.add_argument('--yes', action='store_true', help='accept default selections; interactive device pairing is deferred')
-    parser.add_argument('--live', action='store_true', help='complete live-session walkthrough without sudo')
+    parser.add_argument('--live', action='store_true', help='apply accessibility settings only, without prompts or sudo')
     parser.add_argument('--desktop', choices=('gnome', 'kde', 'other'), help='override desktop detection')
     parser.add_argument('--only', action='append', choices=('accessibility', 'appearance', 'shortcuts', 'terminal', 'applications', 'development', 'integrations', 'monitor', 'phone'), help='run only the selected category (repeatable)')
     args = parser.parse_args()
