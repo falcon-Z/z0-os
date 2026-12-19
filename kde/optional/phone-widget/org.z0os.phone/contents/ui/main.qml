@@ -172,58 +172,12 @@ PlasmoidItem {
         onClicked: root.expanded = !root.expanded
 
         Layout.minimumWidth: Kirigami.Units.iconSizes.medium
-        contentItem: Item {
-            implicitWidth: Kirigami.Units.iconSizes.medium
-            implicitHeight: implicitWidth
-
-            Rectangle {
-                id: handset
-                anchors.centerIn: parent
-                height: Math.max(0, Math.min(parent.height, parent.width, 28))
-                width: Math.round(height * 0.68)
-                radius: width * 0.22
-                color: "transparent"
-                border.color: Kirigami.Theme.textColor
-                border.width: 2
-                antialiasing: true
-                readonly property bool checking: root.connecting || root.connection === ""
-
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 3
-                    width: parent.width * 0.36
-                    height: 1.5
-                    radius: 1
-                    color: handset.border.color
-                }
-
-                // Distinct shapes keep the connection state readable without color.
-                Text {
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -1
-                    visible: !handset.checking
-                    text: root.connected ? "✓" : "×"
-                    font.pixelSize: Math.max(1, Math.round(handset.width * 0.86))
-                    font.bold: true
-                    color: root.connected ? Kirigami.Theme.positiveTextColor : handset.border.color
-                }
-                Row {
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -1
-                    visible: handset.checking
-                    spacing: 1
-                    Repeater {
-                        model: 3
-                        Rectangle {
-                            width: Math.max(1, Math.floor(handset.width * 0.17))
-                            height: width
-                            radius: width / 2
-                            color: Kirigami.Theme.neutralTextColor
-                        }
-                    }
-                }
-            }
+        contentItem: PhoneIcon {
+            connected: root.connected
+            checking: root.connecting || root.connection === ""
+            foreground: Kirigami.Theme.textColor
+            positive: Kirigami.Theme.positiveTextColor
+            neutral: Kirigami.Theme.neutralTextColor
         }
     }
 
