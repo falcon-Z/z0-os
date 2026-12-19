@@ -38,7 +38,7 @@ KDE Connect handles clipboard sharing separately. Setup checks the desktop plugi
 
 Development setup verifies Node.js, npm and pnpm through Volta before installing selected JavaScript CLIs. Open a new terminal to pick up the updated PATH. Docker Desktop appears once in Applications, with checks for Compose and Buildx.
 
-Type `ph` in KRunner to browse apps, `ph camera` to search, `phmirror` to mirror the screen or `ph connect` to check the connection. The Phone label stays visible on the bottom panel while offline. Rerun `./setup.sh --only phone` to restore the widget and runner for a saved device without pairing it again.
+Type `ph` in KRunner to browse apps, `ph camera` to search, `phmirror` to mirror the screen or `ph connect` to check the connection. The bottom-panel phone icon shows a check when connected, three dots while connecting and a cross when disconnected. Hover for details. Rerun `./setup.sh --only phone` to restore the widget and runner for a saved device without pairing it again.
 
 ### Choose software
 

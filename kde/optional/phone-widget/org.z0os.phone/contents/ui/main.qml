@@ -167,35 +167,62 @@ PlasmoidItem {
     }
 
     compactRepresentation: PlasmaComponents.ToolButton {
-        text: Plasmoid.title
+        Accessible.name: Plasmoid.title
         Accessible.description: root.statusText
         onClicked: root.expanded = !root.expanded
 
-        Layout.minimumWidth: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
-            ? phoneLabel.implicitWidth + Kirigami.Units.gridUnit * 2 : Kirigami.Units.gridUnit
+        Layout.minimumWidth: Kirigami.Units.iconSizes.medium
+        contentItem: Item {
+            implicitWidth: Kirigami.Units.iconSizes.medium
+            implicitHeight: implicitWidth
 
-        contentItem: RowLayout {
-            spacing: Kirigami.Units.smallSpacing
-            Kirigami.Icon {
-                source: "phone-symbolic"
-                Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
-                Layout.preferredHeight: Layout.preferredWidth
-                color: Kirigami.Theme.textColor
-            }
-            PlasmaComponents.Label {
-                id: phoneLabel
-                visible: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
-                text: i18n("Phone")
-                font.bold: true
-            }
             Rectangle {
-                visible: phoneLabel.visible
-                implicitWidth: 8
-                implicitHeight: 8
-                radius: 4
+                id: handset
+                anchors.centerIn: parent
+                height: Math.max(0, Math.min(parent.height, parent.width, 28))
+                width: Math.round(height * 0.68)
+                radius: width * 0.22
+                color: "transparent"
                 border.color: Kirigami.Theme.textColor
-                color: root.connected ? Kirigami.Theme.positiveTextColor
-                    : root.connecting ? Kirigami.Theme.neutralTextColor : "transparent"
+                border.width: 2
+                antialiasing: true
+                readonly property bool checking: root.connecting || root.connection === ""
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 3
+                    width: parent.width * 0.36
+                    height: 1.5
+                    radius: 1
+                    color: handset.border.color
+                }
+
+                // Distinct shapes keep the connection state readable without color.
+                Text {
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: -1
+                    visible: !handset.checking
+                    text: root.connected ? "✓" : "×"
+                    font.pixelSize: Math.max(1, Math.round(handset.width * 0.86))
+                    font.bold: true
+                    color: root.connected ? Kirigami.Theme.positiveTextColor : handset.border.color
+                }
+                Row {
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: -1
+                    visible: handset.checking
+                    spacing: 1
+                    Repeater {
+                        model: 3
+                        Rectangle {
+                            width: Math.max(1, Math.floor(handset.width * 0.17))
+                            height: width
+                            radius: width / 2
+                            color: Kirigami.Theme.neutralTextColor
+                        }
+                    }
+                }
             }
         }
     }
