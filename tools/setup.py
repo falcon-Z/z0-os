@@ -159,7 +159,7 @@ class Setup:
             self.kwrite('kwinrc', 'Effect-zoom', 'MouseTracking', '2')
             self.kwrite('kwinrc', 'Effect-zoom', 'ZoomFactor', '1.5')
             self.kwrite('kwinrc', 'Plugins', 'zoomEnabled', 'true')
-            for key, value in {'view_zoom_in': 'Meta+Num++,Meta++\\tMeta+=,Zoom In', 'view_zoom_out': 'Meta+Num+-,Meta+-,Zoom Out', 'view_actual_size': 'Meta+Num+*,Meta+0,Zoom to Actual Size'}.items():
+            for key, value in {'view_zoom_in': 'Meta+=\\tMeta+Num++,Meta++\\tMeta+=,Zoom In', 'view_zoom_out': 'Meta+Num+-,Meta+-,Zoom Out', 'view_actual_size': 'Meta+0\\tMeta+Num+*,Meta+0,Zoom to Actual Size'}.items():
                 self.kwrite('kglobalshortcutsrc', 'kwin', key, value)
             self.kde_reload()
             print('  KDE may require signing out to load new global shortcuts.')
@@ -206,6 +206,8 @@ class Setup:
             for key in ('picture-uri', 'picture-uri-dark'):
                 self.gset('org.gnome.desktop.background', key, repr(wallpaper.as_uri()))
             self.gset('org.gnome.mutter', 'dynamic-workspaces', 'true')
+            if self.ask('Restore the preferred GNOME dock favorites?', not self.live):
+                self.gset('org.gnome.shell', 'favorite-apps', repr(['google-chrome.desktop', 'chatgpt.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Ptyxis.desktop']))
         elif self.desktop == 'kde':
             for key in ('font', 'menuFont', 'toolBarFont'):
                 self.kwrite('kdeglobals', 'General', key, 'Inter,14,-1,5,50,0,0,0,0,0')
@@ -282,6 +284,7 @@ class Setup:
             self.gset(schema, 'custom-command', repr(shutil.which('fish') or '/usr/bin/fish'))
             self.gset(schema, 'use-custom-command', 'true')
             self.gset(schema, 'palette', "'xterm'")
+            self.gset(schema, 'opacity', '1.0')
         elif self.desktop == 'kde':
             profile = (KDE / 'data/konsole/Default.profile').read_text().replace('Noto Sans Mono,22', 'Fira Code,22')
             self.write(DATA / 'konsole/Z0.profile', profile.replace('Name=Default', 'Name=Z0'))
@@ -535,8 +538,35 @@ class Setup:
             enabled = ast.literal_eval(current.removeprefix('@as '))
             if uuid not in enabled:
                 self.gset('org.gnome.shell', 'enabled-extensions', repr([*enabled, uuid]))
+        if uuid == 'blur-my-shell@aunetx':
+            self.configure_gnome_blur()
+
+    def configure_gnome_blur(self):
+        import ast
+        snapshot = json.loads((GNOME / 'settings.json').read_text())
+        section = 'org/gnome/shell/extensions/blur-my-shell/applications'
+        for key, value in snapshot[section].items():
+            self.run('dconf', 'write', f'/{section}/{key}', value)
+        if self.args.dry_run:
+            print('  Include Ptyxis in the Blur My Shell application list.')
+            return
+        whitelist = f'/{section}/whitelist'
+        current = self.capture('dconf', 'read', whitelist)
+        apps = ast.literal_eval(current.removeprefix('@as ')) if current else []
+        if 'org.gnome.Ptyxis' not in apps:
+            self.run('dconf', 'write', whitelist, repr([*apps, 'org.gnome.Ptyxis']))
 
     def integrations(self):
+        if not self.live and self.manager == 'dnf' and any(name == 'Read Aloud' for name, _ in self.failed):
+            if self.ask('Install missing Read Aloud runtime dependencies and retry?'):
+                dependencies = ['python3-gobject', 'at-spi2-core', 'pulseaudio-utils', 'espeak-ng', 'glib2', 'gdk-pixbuf2']
+                if self.desktop == 'kde':
+                    dependencies.extend(['python3-cairo', 'gtk4', 'gtk4-layer-shell'])
+                def retry():
+                    self.packages(*dependencies)
+                    self.read_aloud()
+                    self.failed[:] = [(name, error) for name, error in self.failed if name != 'Read Aloud']
+                self.step('Read Aloud retry', retry)
         if self.desktop == 'gnome':
             for uuid in ('blur-my-shell@aunetx', 'ClipboardManger@hossamasr.com', 'appindicatorsupport@rgcjonas.gmail.com', 'launch-new-instance@gnome-shell-extensions.gcampax.github.com', 'gsconnect@andyholmes.github.io'):
                 if self.ask(f'Enable {uuid}?', not self.live or not uuid.startswith('blur-my-shell')):
@@ -566,6 +596,60 @@ class Setup:
             entry = (ROOT / 'kde/optional/dell-monitor-input-toggle.desktop').read_text().replace('"@MONITOR_HELPER@"', 'bash ' + shlex.quote(str(helper)))
             self.write(DATA / 'applications/dell-monitor-input-toggle.desktop', entry)
             self.kwrite('kglobalshortcutsrc', 'services][dell-monitor-input-toggle.desktop', '_launch', 'Alt+F1')
+
+    def install_adb(self):
+        if os.uname().machine != 'x86_64':
+            self.packages('adb' if self.manager == 'apt-get' else 'android-tools')
+            return
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / 'platform-tools.zip'
+            self.download('https://dl.google.com/android/repository/platform-tools-latest-linux.zip', archive)
+            destination = HOME / 'Android/Sdk'
+            with zipfile.ZipFile(archive) as bundle:
+                for item in bundle.infolist():
+                    path = Path(item.filename)
+                    if path.is_absolute() or '..' in path.parts or path.parts[0] != 'platform-tools':
+                        raise ValueError('Unexpected Android platform-tools archive member')
+                    if not item.is_dir():
+                        target = destination / path
+                        self.write(target, bundle.read(item))
+                        mode = item.external_attr >> 16
+                        if mode & 0o111:
+                            target.chmod(target.stat().st_mode | 0o111)
+            (destination / 'platform-tools/adb').chmod(0o755)
+
+    def install_scrcpy(self):
+        if os.uname().machine != 'x86_64':
+            self.packages('scrcpy')
+            return
+        import urllib.request
+        import tarfile
+        with urllib.request.urlopen('https://api.github.com/repos/Genymobile/scrcpy/releases/latest', timeout=30) as response:
+            release = json.load(response)
+        url = next((asset['browser_download_url'] for asset in release['assets'] if re.fullmatch(r'scrcpy-linux-x86_64-v[0-9.]+\.tar\.gz', asset['name'])), None)
+        if not url or not hasattr(tarfile, 'data_filter'):
+            raise ValueError('No supported official Linux scrcpy archive')
+        if not url.startswith('https://github.com/Genymobile/scrcpy/releases/download/'):
+            raise ValueError('Unexpected scrcpy download origin')
+        destination = HOME / '.local/opt'
+        destination.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=destination) as tmp:
+            archive = Path(tmp) / 'scrcpy.tar.gz'
+            self.download(url, archive)
+            extract = Path(tmp) / 'extract'
+            extract.mkdir()
+            with tarfile.open(archive) as bundle:
+                bundle.extractall(extract, filter='data')
+            executable = next((item for item in extract.rglob('scrcpy') if item.is_file() and os.access(item, os.X_OK)), None)
+            if executable is None:
+                raise ValueError('Missing scrcpy binary')
+            target = destination / executable.parent.name
+            if not target.exists():
+                executable.parent.rename(target)
+            launcher = HOME / '.local/bin/scrcpy'
+            self.write(launcher, '#!/usr/bin/env bash\nexec ' + shlex.quote(str(target / 'scrcpy')) + ' "$@"\n')
+            launcher.chmod(0o755)
 
     def adb_devices(self):
         devices = {}
@@ -689,9 +773,12 @@ class Setup:
         if self.args.dry_run:
             print('  Locate ADB, scrcpy and qrencode. Detect or pair phones using a QR code; enable phone integration and verify clipboard.')
             return
-        for command, package in [('adb', 'android-tools' if self.manager != 'apt-get' else 'adb'), ('scrcpy', 'scrcpy'), ('qrencode', 'qrencode')]:
-            if not shutil.which(command):
-                self.step(package, lambda package=package: self.packages(package))
+        if not shutil.which('adb'):
+            self.step('ADB', self.install_adb)
+        if not shutil.which('scrcpy'):
+            self.step('scrcpy', self.install_scrcpy)
+        if not shutil.which('qrencode') and not self.live:
+            self.step('qrencode', lambda: self.packages('qrencode'))
         if not shutil.which('adb') or not shutil.which('scrcpy'):
             raise ValueError('ADB and current scrcpy are required for phone setup')
         if self.args.yes:
@@ -705,8 +792,18 @@ class Setup:
         if not devices or self.ask('Pair another Android phone?', False):
             while True:
                 self.wireless_pair()
-                time.sleep(2)
-                devices.update(self.adb_devices())
+                deadline = time.monotonic() + 20
+                while time.monotonic() < deadline:
+                    paired = self.adb_devices()
+                    if paired.keys() - devices.keys():
+                        devices.update(paired)
+                        break
+                    time.sleep(2)
+                else:
+                    address = input('Wireless debugging connection IP and port (enter to skip): ').strip()
+                    if address:
+                        self.run('adb', 'connect', address)
+                        devices.update(self.adb_devices())
                 if not self.ask('Pair another phone?', False):
                     break
         if not devices:
