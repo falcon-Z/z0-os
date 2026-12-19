@@ -8,7 +8,7 @@ curl -fsSL https://setup.z0.quest/install.sh | bash
 
 From a checkout, use `./setup.sh`.
 
-The command automatically detects live Linux sessions and immediately applies accessibility settings, then stops. On KDE, it configures Push tracking and the 1.5× zoom increment, reloads KWin, and applies dark mode. New KDE shortcuts, Read Aloud installation and all other setup are deferred until the OS is installed. If no live-session marker is found, it asks you to choose Live or Installed setup.
+The command automatically detects live Linux sessions and immediately applies accessibility settings, then stops. On KDE, it configures Push tracking and the 1.5× zoom increment, reloads and verifies the running Zoom effect, activates the magnifier shortcuts through KDE’s shortcut service, and applies dark mode. Read Aloud installation and all other setup are deferred until the OS is installed. If no live-session marker is found, it asks you to choose Live or Installed setup.
 
 Preview the walkthrough without changing your settings:
 

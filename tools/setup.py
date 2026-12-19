@@ -1,5 +1,6 @@
 """Guided personal Linux workstation setup."""
 import argparse
+import ast
 import json
 import os
 from pathlib import Path
@@ -182,6 +183,12 @@ class Setup:
         elif check:
             raise ValueError('Cannot apply KWin settings to this session: qdbus6 or gdbus is required.')
 
+    def kde_session_call(self, service, path, method, *arguments):
+        result = self.run('gdbus', 'call', '--session', '--dest', service,
+                          '--object-path', path, '--method', method, *arguments,
+                          text=True, stdout=subprocess.PIPE, timeout=15)
+        return result.stdout.strip() if result is not None else None
+
     def packages(self, *names):
         if not names:
             return
@@ -203,9 +210,8 @@ class Setup:
                 self.gset(keys, key, f"['<Super>KP_{value}']")
         elif self.desktop == 'kde':
             self.step('Magnifier settings', self.kde_magnifier)
+            self.step('Magnifier shortcuts', self.kde_magnifier_shortcuts)
             self.step('Dark mode', lambda: self.run('plasma-apply-colorscheme', 'BreezeDark'))
-            if not self.live:
-                self.step('Magnifier shortcuts', self.kde_magnifier_shortcuts)
         else:
             print('  No magnifier adapter for this desktop yet.')
         if self.desktop in ('gnome', 'kde') and not self.live:
@@ -216,15 +222,55 @@ class Setup:
         self.kwrite('kwinrc', 'Effect-zoom', 'MouseTracking', '2')
         self.kwrite('kwinrc', 'Effect-zoom', 'ZoomFactor', '1.5')
         self.kwrite('kwinrc', 'Plugins', 'zoomEnabled', 'true')
-        self.kde_reload(check=True)
-        action = 'would be applied to' if self.args.dry_run else 'applied to'
-        print(f'  Magnifier settings {action} the current KWin session.')
+        def effect_call(method):
+            return self.kde_session_call('org.kde.KWin', '/Effects',
+                                         f'org.kde.kwin.Effects.{method}', 'zoom')
+
+        loaded = effect_call('isEffectLoaded')
+        if loaded != '(true,)':
+            # Only load if necessary; keep an existing magnified view active.
+            if effect_call('loadEffect') != '(true,)' and not self.args.dry_run:
+                raise ValueError('KWin could not load the Zoom effect.')
+        # This reparses kwinrc and reloads the running effect, as System Settings does.
+        effect_call('reconfigureEffect')
+        information = effect_call('supportInformation')
+        if not self.args.dry_run:
+            properties = dict(line.split(': ', 1) for line in ast.literal_eval(information)[0].splitlines()
+                              if ': ' in line)
+            if properties.get('mouseTracking') != '2' or properties.get('zoomFactor') != '1.5':
+                raise ValueError('KWin did not report the requested Push tracking and 1.5x zoom increment.')
+            print('  Verified Push tracking and 1.5x zoom increment in the running KWin effect.')
 
     def kde_magnifier_shortcuts(self):
         print('  Configure magnifier keyboard shortcuts.')
-        for key, value in {'view_zoom_in': 'Meta+=\\tMeta+Num++,Meta++\\tMeta+=,Zoom In', 'view_zoom_out': 'Meta+Num+-,Meta+-,Zoom Out', 'view_actual_size': 'Meta+0\\tMeta+Num+*,Meta+0,Zoom to Actual Size'}.items():
-            self.kwrite('kglobalshortcutsrc', 'kwin', key, value)
-        print('  New global shortcuts may require signing out to load; this notice concerns shortcuts only.')
+        self.backup_file(CONFIG / 'kglobalshortcutsrc')
+        # Qt::MetaModifier and Qt::KeypadModifier, combined with the Qt key value.
+        meta = 0x10000000
+        keypad = 0x20000000
+        bindings = (
+            ('view_zoom_in', 'Zoom In', (meta | ord('='), meta | keypad | ord('+'))),
+            ('view_zoom_out', 'Zoom Out', (meta | keypad | ord('-'),)),
+            ('view_actual_size', 'Zoom to Actual Size', (meta | ord('0'),)),
+        )
+        for action, label, keys in bindings:
+            self.step(label, lambda action=action, label=label, keys=keys:
+                      self.kde_set_magnifier_shortcut(action, label, keys))
+
+    def kde_set_magnifier_shortcut(self, action, label, keys):
+        action_id = repr(['kwin', action, 'KWin', label])
+        # D-Bus marshals each Qt key sequence as a struct containing four integers.
+        sequences = [([key, 0, 0, 0],) for key in keys]
+        destination = ('org.kde.kglobalaccel', '/kglobalaccel')
+        self.kde_session_call(*destination, 'org.kde.KGlobalAccel.setForeignShortcutKeys',
+                              action_id, repr(sequences))
+        active = self.kde_session_call(*destination, 'org.kde.KGlobalAccel.shortcutKeys', action_id)
+        if not self.args.dry_run:
+            if active == '(@a(ai) [],)':
+                raise ValueError(f'{label}: no shortcut is registered in the current session.')
+            registered = ast.literal_eval(active)[0]
+            if {tuple(sequence[0]) for sequence in registered} != {tuple(sequence[0]) for sequence in sequences}:
+                raise ValueError(f'{label}: KDE did not register the requested shortcuts (possible conflict).')
+            print(f'  Verified {label} shortcuts in the running session.')
 
     def read_aloud(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -936,7 +982,7 @@ class Setup:
         stages = [('accessibility', 'Accessibility', self.accessibility), ('appearance', 'Desktop appearance', self.appearance), ('shortcuts', 'Keyboard shortcuts', self.shortcuts), ('terminal', 'Terminal and Fish', self.terminal), ('applications', 'Everyday applications', self.applications), ('development', 'Development tools', self.development), ('integrations', 'Desktop integrations', self.integrations), ('monitor', 'Dell monitor', self.dell), ('phone', 'Phone pairing and mirroring', self.phone)]
         if self.live:
             stages = stages[:1]
-            print('All remaining setup, including new KDE shortcuts and Read Aloud installation, is deferred until the OS is installed.')
+            print('All remaining setup, including Read Aloud installation, is deferred until the OS is installed.')
         for key, name, action in stages:
             if not self.live and self.args.only and key not in self.args.only:
                 continue
